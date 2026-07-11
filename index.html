@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EngDaily — Daily Engineering Quiz</title>
+<style>
+  :root {
+    --page: #f6f8fb;
+    --surface: #ffffff;
+    --surface-2: #eef2f8;
+    --ink: #22272e;
+    --ink-2: #4c5560;
+    --muted: #7d8794;
+    --hairline: rgba(34,39,46,0.12);
+    --grid: #e3e9f2;
+    --orange: #e45b3c;
+    --orange-deep: #c74628;
+    --blue: #86aad5;
+    --blue-deep: #3e6ca6;
+    --accent: var(--orange);
+    --accent-2: var(--blue);
+    --good: #178217;
+    --critical: #c93636;
+    --serious: #e45b3c;
+    --radius: 16px;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font);
+    background: var(--page);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ---- blueprint-grid background ---- */
+  .bg {
+    position: fixed; inset: 0; z-index: -1; overflow: hidden;
+    background-image:
+      linear-gradient(rgba(134,170,213,.16) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(134,170,213,.16) 1px, transparent 1px);
+    background-size: 34px 34px;
+  }
+  .blob {
+    position: absolute; border-radius: 50%; filter: blur(90px); opacity: .18;
+    animation: drift 24s ease-in-out infinite alternate;
+  }
+  .blob.b1 { width: 480px; height: 480px; background: #86aad5; top: -140px; left: -120px; }
+  .blob.b2 { width: 420px; height: 420px; background: #e45b3c; bottom: -160px; right: -100px; opacity: .10; animation-delay: -8s; }
+  .blob.b3 { width: 300px; height: 300px; background: #86aad5; top: 45%; left: 55%; opacity: .13; animation-delay: -16s; }
+  @keyframes drift {
+    from { transform: translate(0,0) scale(1); }
+    to   { transform: translate(70px, 50px) scale(1.15); }
+  }
+
+  /* ---- layout ---- */
+  .wrap { max-width: 880px; margin: 0 auto; padding: 24px 20px 80px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 28px;
+  }
+  .logoRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
+  .logo .mark {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--orange), var(--orange-deep));
+    font-size: 17px; color: #fff;
+  }
+  .specChip {
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--hairline); border-radius: 999px;
+    color: var(--ink-2); font-family: inherit; font-size: 13px; font-weight: 600;
+    padding: 7px 14px; transition: border-color .2s, color .2s;
+  }
+  .specChip:hover { border-color: var(--accent); color: var(--ink); }
+  .specChip .swap { color: var(--muted); font-size: 11px; }
+  nav { display: flex; gap: 6px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 999px; padding: 5px; }
+  nav button {
+    border: 0; background: transparent; color: var(--ink-2); font-family: inherit;
+    font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  nav button:hover { color: var(--ink); }
+  nav button.active { background: linear-gradient(135deg, var(--orange), var(--orange-deep)); color: #fff; }
+
+  section.view { display: none; animation: fadeUp .35s ease both; }
+  section.view.show { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: var(--radius); padding: 22px;
+    box-shadow: 0 1px 3px rgba(34,39,46,.06);
+  }
+  .ic { vertical-align: -0.18em; }
+  .tile .label .ic { color: var(--orange); }
+  .endScreen h2 .ic { color: var(--orange); margin-right: 4px; vertical-align: -0.15em; }
+  h1 { font-size: 26px; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 14px; }
+
+  /* ---- specialty picker overlay ---- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 60; display: none;
+    background: rgba(34,39,46,.45); backdrop-filter: blur(10px);
+    padding: 20px; overflow-y: auto;
+  }
+  .overlay.open { display: grid; place-items: center; }
+  .picker {
+    width: 100%; max-width: 640px; background: var(--surface);
+    border: 1px solid var(--hairline); border-radius: 20px; padding: 30px;
+    box-shadow: 0 24px 60px rgba(34,39,46,.18);
+    animation: fadeUp .35s ease both;
+  }
+  .picker h2 { font-size: 23px; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .picker > p { color: var(--muted); font-size: 14px; margin-bottom: 22px; line-height: 1.5; }
+  .specGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .specCard {
+    text-align: left; cursor: pointer; font-family: inherit;
+    background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px;
+    padding: 18px; color: var(--ink);
+    transition: border-color .2s, transform .2s, box-shadow .2s;
+  }
+  .specCard:hover { border-color: var(--orange); transform: translateY(-3px); box-shadow: 0 10px 28px rgba(228,91,60,.16); }
+  .specCard.current { border-color: var(--blue-deep); background: rgba(134,170,213,.14); }
+  .specCard .icon { margin-bottom: 10px; color: var(--orange); }
+  .specCard .name { font-weight: 700; font-size: 16px; margin-bottom: 5px; }
+  .specCard .desc { color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .specCard .badge { display: inline-block; margin-top: 10px; font-size: 11px; font-weight: 700; color: var(--blue-deep); }
+
+  /* ---- dashboard ---- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 22px 0; }
+  .tile { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 18px; box-shadow: 0 1px 3px rgba(34,39,46,.06); }
+  .tile .label { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .tile .value { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; }
+  .tile .hint { color: var(--ink-2); font-size: 12px; margin-top: 4px; }
+  .tile .value .unit { font-size: 16px; color: var(--muted); font-weight: 600; }
+
+  .cta {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    background: linear-gradient(135deg, rgba(228,91,60,.09), rgba(134,170,213,.18));
+    border: 1px solid rgba(134,170,213,.55);
+  }
+  .cta h2 { font-size: 19px; margin-bottom: 4px; }
+  .btn {
+    border: 0; font-family: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
+    padding: 13px 26px; border-radius: 12px; color: #fff;
+    background: linear-gradient(135deg, var(--orange), var(--orange-deep));
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(228,91,60,.30); }
+  .btn:active { transform: translateY(0); }
+  .btn.ghost { background: var(--surface-2); border: 1px solid var(--hairline); color: var(--ink); }
+  .btn.done { background: var(--surface-2); border: 1px solid var(--hairline); color: var(--good); cursor: default; }
+  .btn.done:hover { transform: none; box-shadow: none; }
+
+  /* category bars — one measure (accuracy), one hue */
+  .cats { margin-top: 22px; }
+  .cats h3, .panel h3 { font-size: 16px; margin-bottom: 14px; }
+  .catrow { display: grid; grid-template-columns: 170px 1fr 52px; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .catrow .name { font-size: 14px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barTrack { height: 10px; background: var(--grid); border-radius: 5px; overflow: hidden; }
+  .barFill {
+    height: 100%; width: 0; border-radius: 5px 4px 4px 5px;
+    background: linear-gradient(90deg, var(--blue), var(--blue-deep));
+    transition: width .8s cubic-bezier(.22,1,.36,1);
+  }
+  .catrow .pct { font-size: 13px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+  .catrow .pct.na { color: var(--muted); }
+  .weakest {
+    display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 12px 14px;
+    background: rgba(228,91,60,.08); border: 1px solid rgba(228,91,60,.35); border-radius: 12px;
+    font-size: 14px; color: var(--ink-2);
+  }
+  .weakest .icon { color: var(--serious); font-size: 16px; }
+  .weakest b { color: var(--ink); }
+
+  /* ---- quiz ---- */
+  .quizTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .chip {
+    display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--blue-deep); background: rgba(134,170,213,.16); border: 1px solid rgba(134,170,213,.45);
+    padding: 5px 12px; border-radius: 999px;
+  }
+  .qcount { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .progressTrack { height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; margin-bottom: 24px; }
+  .progressFill { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 3px; transition: width .4s ease; }
+
+  .question { font-size: 21px; font-weight: 650; line-height: 1.45; margin-bottom: 22px; animation: fadeUp .3s ease both; }
+  .options { display: grid; gap: 10px; }
+  .opt {
+    display: flex; align-items: center; gap: 14px; text-align: left; width: 100%;
+    background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px;
+    color: var(--ink); font-family: inherit; font-size: 15px; line-height: 1.4;
+    padding: 15px 16px; cursor: pointer; transition: border-color .15s, background .15s, transform .15s;
+    animation: fadeUp .3s ease both;
+  }
+  .opt:nth-child(2) { animation-delay: .05s; } .opt:nth-child(3) { animation-delay: .1s; } .opt:nth-child(4) { animation-delay: .15s; }
+  .opt:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-2); transform: translateX(4px); }
+  .opt .key {
+    flex: 0 0 28px; height: 28px; display: grid; place-items: center;
+    background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 8px;
+    font-size: 13px; font-weight: 700; color: var(--muted);
+  }
+  .opt:disabled { cursor: default; opacity: .55; }
+  .opt.correct { opacity: 1; border-color: var(--good); background: rgba(23,130,23,.08); animation: pop .3s ease; }
+  .opt.correct .key { background: var(--good); border-color: var(--good); color: #fff; }
+  .opt.wrong { opacity: 1; border-color: var(--critical); background: rgba(201,54,54,.08); animation: shake .35s ease; }
+  .opt.wrong .key { background: var(--critical); border-color: var(--critical); color: #fff; }
+  @keyframes pop { 50% { transform: scale(1.02); } }
+  @keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+
+  .feedback {
+    margin-top: 18px; padding: 16px; border-radius: 14px; font-size: 14px; line-height: 1.55;
+    color: var(--ink-2); background: var(--surface); border: 1px solid var(--hairline);
+    animation: fadeUp .3s ease both;
+  }
+  .feedback .verdict { font-weight: 700; font-size: 15px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .feedback.ok .verdict { color: var(--good); }
+  .feedback.bad .verdict { color: var(--critical); }
+  .quizFoot { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+  /* end screen */
+  .endScreen { text-align: center; padding: 30px 20px; }
+  .ring { width: 160px; height: 160px; margin: 10px auto 18px; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .track { fill: none; stroke: var(--grid); stroke-width: 11; }
+  .ring .val { fill: none; stroke: url(#ringGrad); stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset 1.1s cubic-bezier(.22,1,.36,1); }
+  .ring .num { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; font-weight: 700; }
+  .endScreen h2 { font-size: 24px; margin-bottom: 6px; }
+  .endScreen p { color: var(--ink-2); font-size: 15px; margin-bottom: 22px; }
+  .endActions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  /* ---- mistakes ---- */
+  .mistake { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+  .mistake .count {
+    flex: 0 0 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    background: rgba(201,54,54,.08); border: 1px solid rgba(201,54,54,.40);
+    color: var(--critical); font-weight: 700; font-size: 15px;
+  }
+  .mistake .body { flex: 1; }
+  .mistake .q { font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .mistake .meta { color: var(--muted); font-size: 12.5px; margin-top: 5px; }
+  .empty { text-align: center; padding: 46px 20px; color: var(--ink-2); }
+  .empty .big { margin-bottom: 12px; color: var(--orange); }
+
+  /* confetti */
+  .confetti {
+    position: fixed; top: -14px; width: 10px; height: 14px; z-index: 50; pointer-events: none;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(105vh) rotate(720deg); opacity: .4; }
+  }
+
+  @media (max-width: 560px) {
+    .catrow { grid-template-columns: 110px 1fr 46px; }
+    .question { font-size: 18px; }
+    h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<!-- ================= SPECIALTY PICKER ================= -->
+<div class="overlay" id="specOverlay">
+  <div class="picker">
+    <h2>What's your specialty?</h2>
+    <p>Your daily quiz adapts to your field — questions, categories and mistake tracking are all specialty-specific. You can switch anytime; progress is kept separately for each specialty.</p>
+    <div class="specGrid" id="specGrid"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="logoRow">
+      <div class="logo"><span class="mark"><span data-ic="gear" data-sz="19"></span></span> EngDaily</div>
+      <button class="specChip" id="specChip" style="display:none"><span id="specChipLabel"></span><span class="swap">▾ change</span></button>
+    </div>
+    <nav>
+      <button data-view="dashboard" class="active">Dashboard</button>
+      <button data-view="quiz">Daily Quiz</button>
+      <button data-view="mistakes">Mistakes</button>
+    </nav>
+  </header>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section id="view-dashboard" class="view show">
+    <h1 id="greeting">Hello, engineer</h1>
+    <div class="sub" id="todayLine"></div>
+
+    <div class="tiles">
+      <div class="tile"><div class="label"><span data-ic="bolt" data-sz="15"></span> Streak</div><div class="value" id="tileStreak">0<span class="unit"> days</span></div><div class="hint">consecutive daily quizzes</div></div>
+      <div class="tile"><div class="label"><span data-ic="hexcheck" data-sz="15"></span> Answered</div><div class="value" id="tileAnswered">0</div><div class="hint">questions all-time</div></div>
+      <div class="tile"><div class="label"><span data-ic="target" data-sz="15"></span> Accuracy</div><div class="value" id="tileAccuracy">–</div><div class="hint">all-time correct rate</div></div>
+      <div class="tile"><div class="label"><span data-ic="pin" data-sz="15"></span> To review</div><div class="value" id="tileMistakes">0</div><div class="hint">concepts you're still missing</div></div>
+    </div>
+
+    <div class="card cta">
+      <div>
+        <h2 id="ctaTitle">Today's quiz is ready</h2>
+        <div class="sub" id="ctaSub">10 questions · fresh mix + your weak spots</div>
+      </div>
+      <button class="btn" id="ctaBtn">Start today's quiz →</button>
+    </div>
+
+    <div class="card cats">
+      <h3>Accuracy by category</h3>
+      <div id="catBars"></div>
+      <div class="weakest" id="weakestBox" style="display:none">
+        <span class="icon" data-ic="warn" data-sz="17"></span><span>Weakest topic: <b id="weakestName"></b> — it will show up more often in your daily mix.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= QUIZ ================= -->
+  <section id="view-quiz" class="view">
+    <div id="quizActive" style="display:none">
+      <div class="quizTop">
+        <span class="chip" id="quizCat"></span>
+        <span class="qcount" id="quizCount"></span>
+      </div>
+      <div class="progressTrack"><div class="progressFill" id="quizProgress"></div></div>
+      <div class="question" id="quizQuestion"></div>
+      <div class="options" id="quizOptions"></div>
+      <div id="quizFeedback"></div>
+      <div class="quizFoot"><button class="btn" id="quizNext" style="display:none">Next →</button></div>
+    </div>
+
+    <div id="quizIdle" class="card" style="text-align:center; padding:46px 24px;">
+      <div style="margin-bottom:12px; color: var(--orange)"><span data-ic="compass" data-sz="46"></span></div>
+      <h2 style="margin-bottom:8px">Ready for today's review?</h2>
+      <p class="sub" style="margin-bottom:22px">10 multiple-choice questions on core engineering concepts.<br>Wrong answers are tracked and resurface until you master them.</p>
+      <button class="btn" id="quizStartBtn">Start today's quiz →</button>
+    </div>
+
+    <div id="quizEnd" class="card endScreen" style="display:none">
+      <div class="ring">
+        <svg width="160" height="160" viewBox="0 0 160 160">
+          <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e45b3c"/><stop offset="100%" stop-color="#86aad5"/>
+          </linearGradient></defs>
+          <circle class="track" cx="80" cy="80" r="70"/>
+          <circle class="val" id="ringVal" cx="80" cy="80" r="70"/>
+        </svg>
+        <div class="num" id="ringNum">0/10</div>
+      </div>
+      <h2 id="endTitle">Done!</h2>
+      <p id="endSub"></p>
+      <div class="endActions">
+        <button class="btn ghost" id="endMistakesBtn">Review mistakes</button>
+        <button class="btn" id="endHomeBtn">Back to dashboard</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MISTAKES ================= -->
+  <section id="view-mistakes" class="view">
+    <h1>Your mistakes</h1>
+    <div class="sub" style="margin-bottom:20px">Concepts you've missed more than you've nailed. Practice until they clear.</div>
+    <div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap;" id="practiceBar">
+      <div><h3 style="margin-bottom:4px">Practice session</h3><div class="sub" id="practiceSub"></div></div>
+      <button class="btn" id="practiceBtn">Practice mistakes →</button>
+    </div>
+    <div id="mistakeList"></div>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   ICONS — hand-drawn engineering line icons (24×24, stroke)
+   ============================================================ */
+const ICONS = {
+  gear: '<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6"/><path d="M18 12h3M16.24 16.24l2.12 2.12M12 18v3M7.76 16.24l-2.12 2.12M6 12H3M7.76 7.76 5.64 5.64M12 6V3M16.24 7.76l2.12-2.12"/>',
+  bolt: '<path d="M14.5 3 6.8 13.2h4.7L9.5 21l7.7-10.2h-4.7L14.5 3Z"/>',
+  hexcheck: '<path d="M7.2 3.6h9.6l4.8 8.4-4.8 8.4H7.2L2.4 12l4.8-8.4Z"/><path d="m8.4 12 2.6 2.6 4.6-5.2"/>',
+  target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5"/>',
+  pin: '<path d="M12 21.5S5 14.8 5 9.7a7 7 0 0 1 14 0c0 5.1-7 11.8-7 11.8Z"/><circle cx="12" cy="9.7" r="2.4"/>',
+  warn: '<path d="M12 3.5 22 20.5H2L12 3.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.3" r="0.9" fill="currentColor" stroke="none"/>',
+  compass: '<path d="M12 1.2v1.7"/><circle cx="12" cy="4.6" r="1.7"/><path d="M11.2 6.2 6.5 20.5M12.8 6.2l4.7 14.3M8.2 15.4a10.5 10.5 0 0 0 7.6 0"/>',
+  terminal: '<path d="m8 8-4.2 4L8 16M16 8l4.2 4L16 16M13.4 5.5l-2.8 13"/>',
+  resistor: '<path d="M2 12h3.2L7.4 7.5l3 9 3-9 3 9 2.2-4.5H22"/>',
+  bridge: '<path d="M2 17h20M4.5 17l4-7.5 4 7.5 4-7.5 4 7.5M8.5 9.5h8M4.5 17v2.5M19.5 17v2.5"/>',
+  flask: '<path d="M9.5 3h5M13.2 3v6.2l5.6 9.6a1.6 1.6 0 0 1-1.4 2.4H6.6a1.6 1.6 0 0 1-1.4-2.4l5.6-9.6V3"/><path d="M8 15.5h8"/><circle cx="11" cy="18" r=".8" fill="currentColor" stroke="none"/><circle cx="14" cy="17.2" r=".6" fill="currentColor" stroke="none"/>',
+  factory: '<path d="M3 20.5V8.5h3.5V13l4.5-3v3l4.5-3v3l4.5-3v10.5H3Z"/><path d="M6 17h2M11 17h2M16 17h2"/>',
+  rocket: '<path d="M12 2.8c2.5 1.9 3.6 4.8 3.6 7.9v4.8H8.4v-4.8c0-3.1 1.1-6 3.6-7.9Z"/><circle cx="12" cy="9.6" r="1.7"/><path d="M8.4 12.6 5.2 16.9l3.2-1.1M15.6 12.6l3.2 4.3-3.2-1.1M10.5 17.8 12 21.4l1.5-3.6"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 5.5H4.5a3 3 0 0 0 3 3.6M17 5.5h2.5a3 3 0 0 1-3 3.6"/><path d="M12 14v3M8.5 20h7M10 17h4"/>',
+  medal: '<circle cx="12" cy="15" r="4.6"/><path d="m9.8 10.9-3-7.4h4.4L12 6.6l.8-3.1h4.4l-3 7.4"/><path d="m10.6 14.9 1 1 1.9-2.1"/>',
+  gauge: '<path d="M3.4 16.5a8.6 8.6 0 1 1 17.2 0"/><path d="M12 16.5 16 10.5"/><circle cx="12" cy="16.5" r="1.2" fill="currentColor" stroke="none"/><path d="M12 7.9V9.5M6 10.4l1.1 1.1M18 10.4l-1.1 1.1"/>',
+  book: '<path d="M12 6.2C10 4.7 7.3 4.2 4.3 4.2v13.6c3 0 5.7.5 7.7 2 2-1.5 4.7-2 7.7-2V4.2c-3 0-5.7.5-7.7 2Z"/><path d="M12 6.2v13.6"/>',
+};
+function icon(name, size) {
+  size = size || 16;
+  return '<svg class="ic" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || "") + '</svg>';
+}
+
+/* ============================================================
+   SPECIALTIES
+   ============================================================ */
+const SPECIALTIES = [
+  { id: "software",   name: "Software Engineering",   short: "software engineer",   icon: "terminal",
+    desc: "Algorithms, data structures, networking, databases, OS, security, system design." },
+  { id: "mechanical", name: "Mechanical Engineering", short: "mechanical engineer", icon: "gear",
+    desc: "Thermodynamics, fluids, heat transfer, materials, machine design, manufacturing." },
+  { id: "electrical", name: "Electrical Engineering", short: "electrical engineer", icon: "resistor",
+    desc: "Circuits, electronics, digital logic, power systems, signals, control, machines." },
+  { id: "civil",      name: "Civil Engineering",      short: "civil engineer",      icon: "bridge",
+    desc: "Structures, concrete & steel, geotechnics, hydraulics, transportation, construction." },
+  { id: "chemical",   name: "Chemical Engineering",   short: "chemical engineer",   icon: "flask",
+    desc: "Balances, thermodynamics, reactions, separations, process control & safety." },
+  { id: "industrial", name: "Industrial Engineering", short: "industrial engineer", icon: "factory",
+    desc: "Operations research, production, quality, lean, supply chain, engineering economics." },
+  { id: "aerospace",  name: "Aerospace Engineering",  short: "aerospace engineer",  icon: "rocket",
+    desc: "Aerodynamics, flight mechanics, propulsion, structures, orbital mechanics, avionics." },
+];
+
+/* ============================================================
+   QUESTION BANKS — one per specialty
+   ============================================================ */
+const BANKS = {
+
+/* ------------------- SOFTWARE (8 × 8) ------------------- */
+software: [
+  { id:"alg1", cat:"Algorithms", q:"What is the time complexity of binary search on a sorted array of n elements?",
+    opts:["O(n)","O(log n)","O(n log n)","O(1)"], a:1,
+    exp:"Each comparison halves the search space, so it takes at most log₂(n) steps." },
+  { id:"alg2", cat:"Algorithms", q:"What is the worst-case time complexity of quicksort?",
+    opts:["O(n log n)","O(n)","O(n²)","O(log n)"], a:2,
+    exp:"With consistently bad pivots (e.g., already-sorted input and naive pivot choice), partitions are maximally unbalanced, giving O(n²). Average case is O(n log n)." },
+  { id:"alg3", cat:"Algorithms", q:"Which data structure does breadth-first search (BFS) use to track nodes to visit?",
+    opts:["Stack","Queue","Priority queue","Hash set only"], a:1,
+    exp:"BFS explores level by level, so it uses a FIFO queue. DFS uses a stack (or recursion)." },
+  { id:"alg4", cat:"Algorithms", q:"Dynamic programming is applicable when a problem has optimal substructure and…",
+    opts:["Independent subproblems","Overlapping subproblems","Sorted input","A greedy choice property"], a:1,
+    exp:"DP caches results of overlapping subproblems so each is solved only once. Independent subproblems point to divide & conquer instead." },
+  { id:"alg5", cat:"Algorithms", q:"What is the average-case lookup time in a well-designed hash table?",
+    opts:["O(1)","O(log n)","O(n)","O(n log n)"], a:0,
+    exp:"A good hash function spreads keys evenly across buckets, so lookups take constant time on average (worst case degrades to O(n) with many collisions)." },
+  { id:"alg6", cat:"Algorithms", q:"Why does Dijkstra's shortest-path algorithm fail on some graphs?",
+    opts:["It can't handle cycles","It fails with negative edge weights","It only works on trees","It requires all weights to be equal"], a:1,
+    exp:"Dijkstra greedily finalizes the closest node, assuming paths never get cheaper later — negative edges break that assumption (use Bellman-Ford instead)." },
+  { id:"alg7", cat:"Algorithms", q:"Appending to a dynamic array (e.g., a Python list or C++ vector) is amortized…",
+    opts:["O(1)","O(log n)","O(n)","O(n²)"], a:0,
+    exp:"Occasional resizes cost O(n), but doubling capacity makes the cost average out to constant time per append." },
+  { id:"alg8", cat:"Algorithms", q:"What does it mean for a sorting algorithm to be 'stable'?",
+    opts:["It never crashes on bad input","Equal elements keep their original relative order","It uses O(1) extra memory","Its runtime never exceeds O(n log n)"], a:1,
+    exp:"Stability preserves the input order of elements that compare equal — important when sorting by multiple keys in sequence." },
+
+  { id:"ds1", cat:"Data Structures", q:"Which structure follows Last-In, First-Out (LIFO) order?",
+    opts:["Queue","Stack","Heap","Linked list"], a:1,
+    exp:"A stack pushes and pops from the same end — the last element pushed is the first popped. Function call frames work this way." },
+  { id:"ds2", cat:"Data Structures", q:"What is the lookup time in a balanced binary search tree?",
+    opts:["O(1)","O(log n)","O(n)","O(n log n)"], a:1,
+    exp:"A balanced BST keeps its height at O(log n), and lookup walks one path from root to leaf." },
+  { id:"ds3", cat:"Data Structures", q:"What is the main advantage of a linked list over an array?",
+    opts:["Faster random access by index","O(1) insertion/deletion at a known node","Better cache locality","Lower memory usage"], a:1,
+    exp:"Given a reference to a node, splicing in or out is O(1) — no shifting. Arrays win at random access and cache locality." },
+  { id:"ds4", cat:"Data Structures", q:"In a min-heap, retrieving (peeking) the minimum element takes…",
+    opts:["O(1)","O(log n)","O(n)","O(n log n)"], a:0,
+    exp:"The minimum is always at the root. Removing it takes O(log n) to restore the heap property." },
+  { id:"ds5", cat:"Data Structures", q:"A trie (prefix tree) is the ideal structure for…",
+    opts:["Sorting integers","Prefix-based string lookup (e.g., autocomplete)","Storing a social graph","Priority scheduling"], a:1,
+    exp:"A trie shares common prefixes between keys, making 'all words starting with…' queries fast — perfect for autocomplete." },
+  { id:"ds6", cat:"Data Structures", q:"Which is a standard technique for resolving hash collisions?",
+    opts:["Binary search","Separate chaining","Rebalancing","Memoization"], a:1,
+    exp:"Separate chaining stores colliding keys in a small list per bucket. Open addressing (probing) is the other common approach." },
+  { id:"ds7", cat:"Data Structures", q:"What combination of structures implements an efficient LRU cache?",
+    opts:["Two stacks","Hash map + doubly linked list","Binary heap + array","Trie + queue"], a:1,
+    exp:"The hash map gives O(1) lookup; the doubly linked list gives O(1) move-to-front and evict-from-back for recency order." },
+  { id:"ds8", cat:"Data Structures", q:"An adjacency list is preferable to an adjacency matrix when the graph is…",
+    opts:["Dense","Sparse","Complete","Weighted"], a:1,
+    exp:"An adjacency list uses O(V + E) memory — a big win when E is far less than V². A matrix always uses O(V²)." },
+
+  { id:"net1", cat:"Networking", q:"What is the key difference between TCP and UDP?",
+    opts:["TCP is faster than UDP","TCP guarantees ordered, reliable delivery; UDP does not","UDP encrypts data by default","TCP is only used for web pages"], a:1,
+    exp:"TCP handles acknowledgment, retransmission, and ordering. UDP just sends packets — lower latency, no guarantees (good for video, games, DNS)." },
+  { id:"net2", cat:"Networking", q:"An HTTP 503 status code means…",
+    opts:["Resource not found","Unauthorized","Service unavailable","Permanent redirect"], a:2,
+    exp:"5xx = server-side problem. 503 specifically means the server is temporarily unable to handle the request (overloaded or down for maintenance)." },
+  { id:"net3", cat:"Networking", q:"What does DNS do?",
+    opts:["Encrypts web traffic","Translates domain names to IP addresses","Balances load across servers","Compresses HTTP responses"], a:1,
+    exp:"DNS is the internet's phone book: it resolves human-readable names like example.com into IP addresses that routers can use." },
+  { id:"net4", cat:"Networking", q:"TLS provides which guarantees for a connection?",
+    opts:["Only encryption","Encryption, authentication, and integrity","Only server authentication","Faster transfer speeds"], a:1,
+    exp:"TLS encrypts the channel, authenticates the server via certificates, and detects tampering via message authentication codes." },
+  { id:"net5", cat:"Networking", q:"At which OSI layer does the IP protocol operate?",
+    opts:["Layer 2 — Data link","Layer 3 — Network","Layer 4 — Transport","Layer 7 — Application"], a:1,
+    exp:"IP handles addressing and routing between networks — the network layer. TCP/UDP sit above it at layer 4." },
+  { id:"net6", cat:"Networking", q:"What is the correct sequence of the TCP three-way handshake?",
+    opts:["ACK → SYN → SYN-ACK","SYN → SYN-ACK → ACK","SYN → ACK → FIN","HELLO → ACCEPT → ACK"], a:1,
+    exp:"The client sends SYN, the server replies SYN-ACK, and the client confirms with ACK — establishing sequence numbers on both sides." },
+  { id:"net7", cat:"Networking", q:"What is the primary job of a load balancer?",
+    opts:["Cache static files","Distribute incoming traffic across multiple servers","Encrypt database connections","Compile code faster"], a:1,
+    exp:"A load balancer spreads requests over a pool of servers to improve throughput, availability, and fault tolerance." },
+  { id:"net8", cat:"Networking", q:"HTTP is a stateless protocol. What does that imply?",
+    opts:["It cannot transfer files","Each request is independent; the server keeps no memory of previous ones","It only works without cookies","Connections can never be reused"], a:1,
+    exp:"The server treats every request in isolation — which is why sessions, cookies, and tokens exist to carry state across requests." },
+
+  { id:"db1", cat:"Databases", q:"In ACID, what does Atomicity guarantee?",
+    opts:["Transactions are fast","A transaction fully completes or fully rolls back — never partially","Data is stored in atoms of 8 bytes","Two transactions never run at once"], a:1,
+    exp:"Atomicity means all-or-nothing: if any step of a transaction fails, every step is undone." },
+  { id:"db2", cat:"Databases", q:"A database index speeds up reads, but at what cost?",
+    opts:["Slower writes and extra storage","It disables transactions","Data can no longer be sorted","Queries return approximate results"], a:0,
+    exp:"Every INSERT/UPDATE/DELETE must also update the index structure, and the index itself takes disk space." },
+  { id:"db3", cat:"Databases", q:"What is the primary goal of database normalization?",
+    opts:["Make queries run faster","Reduce data redundancy and update anomalies","Encrypt sensitive columns","Shrink backups"], a:1,
+    exp:"Normalization splits data so each fact is stored once — preventing inconsistent updates. Denormalization trades that back for read speed." },
+  { id:"db4", cat:"Databases", q:"A LEFT JOIN between tables A and B returns…",
+    opts:["Only rows that match in both tables","All rows from A, with NULLs where B has no match","All rows from B, with NULLs where A has no match","Every combination of rows from A and B"], a:1,
+    exp:"LEFT JOIN keeps the entire left table; unmatched right-side columns come back NULL. 'Only matches' is an INNER JOIN." },
+  { id:"db5", cat:"Databases", q:"What is the N+1 query problem?",
+    opts:["Running one extra query per row of a first query, instead of one batched query","Having N+1 indexes on a table","A query that returns one row too many","Using N+1 database connections"], a:0,
+    exp:"Fetching a list then querying each item's details separately causes 1 + N round trips. Fix with a JOIN or an IN(...) batch fetch." },
+  { id:"db6", cat:"Databases", q:"NoSQL document stores are typically chosen for…",
+    opts:["Strong multi-row transactions","Flexible schemas and easy horizontal scaling","Complex multi-table JOINs","Enforcing foreign keys"], a:1,
+    exp:"Document stores let each record carry its own shape and shard naturally across nodes — trading away rich JOINs and (often) strict consistency." },
+  { id:"db7", cat:"Databases", q:"A 'dirty read' happens when a transaction…",
+    opts:["Reads corrupted disk blocks","Reads data another transaction has written but not yet committed","Reads the same row twice","Reads from a replica"], a:1,
+    exp:"If the writer rolls back, the reader has acted on data that never officially existed. Higher isolation levels (READ COMMITTED+) prevent it." },
+  { id:"db8", cat:"Databases", q:"Which two properties must a primary key satisfy?",
+    opts:["Unique and NOT NULL","Indexed and encrypted","Numeric and sequential","Short and human-readable"], a:0,
+    exp:"A primary key must uniquely identify every row and can never be NULL — everything else (auto-increment, UUID…) is implementation choice." },
+
+  { id:"os1", cat:"Operating Systems", q:"What is the key difference between a process and a thread?",
+    opts:["Threads are always faster","Threads within a process share the same memory space; processes are isolated","Processes can't run in parallel","A process is part of a thread"], a:1,
+    exp:"Threads share their process's address space (cheap communication, risk of races). Processes get isolated memory (safer, heavier)." },
+  { id:"os2", cat:"Operating Systems", q:"Which is NOT one of the four necessary conditions for deadlock?",
+    opts:["Mutual exclusion","Hold and wait","Preemption allowed","Circular wait"], a:2,
+    exp:"Deadlock requires NO preemption (resources can't be forcibly taken). Allowing preemption is actually a way to break deadlocks." },
+  { id:"os3", cat:"Operating Systems", q:"What is the main purpose of virtual memory?",
+    opts:["Make RAM physically larger","Give each process its own isolated address space, backed by RAM + disk","Speed up the CPU cache","Encrypt memory contents"], a:1,
+    exp:"Virtual memory maps per-process addresses to physical frames, providing isolation and letting the OS page rarely-used data to disk." },
+  { id:"os4", cat:"Operating Systems", q:"What happens during a context switch?",
+    opts:["The CPU saves one task's registers/state and loads another's","The OS reboots a driver","Memory is defragmented","A new process is compiled"], a:0,
+    exp:"The kernel saves the running task's CPU state, then restores another task's — enabling multitasking, at the cost of some overhead and cache disruption." },
+  { id:"os5", cat:"Operating Systems", q:"What distinguishes a semaphore from a mutex?",
+    opts:["A mutex is only for GPUs","A semaphore can allow N concurrent holders; a mutex allows exactly one owner","Semaphores are faster in all cases","A mutex can't be unlocked"], a:1,
+    exp:"A mutex is binary ownership by one thread. A counting semaphore admits up to N holders — e.g., limiting a pool to 5 concurrent workers." },
+  { id:"os6", cat:"Operating Systems", q:"A race condition occurs when…",
+    opts:["Two programs compete for CPU speed","The outcome depends on unsynchronized timing of concurrent operations on shared state","A loop never terminates","The scheduler is unfair"], a:1,
+    exp:"When threads read/write shared data without synchronization, results depend on interleaving — classic example: two threads both doing counter++." },
+  { id:"os7", cat:"Operating Systems", q:"Why do CPUs distinguish kernel mode from user mode?",
+    opts:["To run at two clock speeds","To restrict privileged operations (hardware, memory mapping) to trusted OS code","To support two users at once","To save battery"], a:1,
+    exp:"User code can't touch hardware or other processes' memory directly — it must go through system calls, protecting the system from bugs and malice." },
+  { id:"os8", cat:"Operating Systems", q:"In paging, physical and virtual memory are divided into…",
+    opts:["Variable-size segments","Fixed-size pages/frames","Linked blocks","Circular buffers"], a:1,
+    exp:"Paging uses fixed-size chunks (commonly 4 KB), eliminating external fragmentation and making the mapping tables simple." },
+
+  { id:"sec1", cat:"Security", q:"What is the standard defense against SQL injection?",
+    opts:["Obfuscating table names","Parameterized queries / prepared statements","Blocking all user input","Base64-encoding queries"], a:1,
+    exp:"Parameterized queries keep data separate from SQL code, so user input can never be executed as part of the query." },
+  { id:"sec2", cat:"Security", q:"Cross-site scripting (XSS) is an attack where…",
+    opts:["An attacker floods a site with traffic","Malicious scripts are injected into pages viewed by other users","Passwords are guessed by brute force","DNS records are poisoned"], a:1,
+    exp:"Unescaped user content rendered into HTML lets attackers run JavaScript in victims' browsers — stealing sessions or acting as them. Escape output; use CSP." },
+  { id:"sec3", cat:"Security", q:"What is the key difference between hashing and encryption?",
+    opts:["Hashing is reversible; encryption is not","Hashing is one-way; encryption is reversible with the key","They are the same thing","Encryption is always faster"], a:1,
+    exp:"A hash is a one-way fingerprint (verify without recovering the input). Encryption is designed to be decrypted by whoever holds the key." },
+  { id:"sec4", cat:"Security", q:"What is the correct way to store user passwords?",
+    opts:["Encrypted with AES","Plaintext in a restricted table","Salted, slow hash (bcrypt/argon2)","Base64 encoded"], a:2,
+    exp:"A per-user salt defeats rainbow tables; a deliberately slow hash (bcrypt, scrypt, argon2) makes brute-forcing leaked hashes expensive. Encryption is wrong — the key can leak." },
+  { id:"sec5", cat:"Security", q:"HTTPS primarily protects against…",
+    opts:["SQL injection","Eavesdropping and man-in-the-middle tampering","Weak passwords","Server crashes"], a:1,
+    exp:"TLS encrypts traffic in transit and authenticates the server — an attacker on the network can't read or silently modify it. It does nothing for bugs in your app." },
+  { id:"sec6", cat:"Security", q:"The principle of least privilege states that…",
+    opts:["Admins should have all permissions","Every component gets only the minimum access needed to do its job","Users should share one account","Passwords should be short"], a:1,
+    exp:"Minimal permissions limit the blast radius when (not if) a component or account is compromised." },
+  { id:"sec7", cat:"Security", q:"CSRF (Cross-Site Request Forgery) tricks a victim's browser into…",
+    opts:["Downloading malware","Sending authenticated requests to a site the victim is logged into, without their intent","Revealing their IP address","Caching malicious pages"], a:1,
+    exp:"The browser auto-attaches session cookies, so a hidden form on evil.com can 'act as you' on yourbank.com. Defenses: CSRF tokens, SameSite cookies." },
+  { id:"sec8", cat:"Security", q:"Two-factor authentication combines…",
+    opts:["Two passwords","Two different categories of proof (e.g., something you know + something you have)","A password entered twice","Two user accounts"], a:1,
+    exp:"The factors are: know (password), have (phone/key), are (biometric). Two of the same category — like two passwords — is not 2FA." },
+
+  { id:"sys1", cat:"System Design", q:"What is horizontal scaling?",
+    opts:["Buying a bigger server","Adding more servers to share the load","Adding more RAM to one machine","Widening database tables"], a:1,
+    exp:"Horizontal = scale out (more machines); vertical = scale up (bigger machine). Horizontal has no single ceiling but requires distributed coordination." },
+  { id:"sys2", cat:"System Design", q:"An LRU cache eviction policy removes…",
+    opts:["The largest entry","The least recently used entry","A random entry","The oldest entry by insertion time"], a:1,
+    exp:"LRU bets that recently accessed data will be accessed again — so when full, it evicts what's gone unused the longest. (Oldest-by-insertion is FIFO.)" },
+  { id:"sys3", cat:"System Design", q:"The CAP theorem says that during a network partition, a distributed system must choose between…",
+    opts:["Consistency and availability","Speed and cost","Storage and compute","Encryption and compression"], a:0,
+    exp:"When nodes can't communicate, you either reject requests (stay consistent) or serve possibly-stale data (stay available). You can't have both." },
+  { id:"sys4", cat:"System Design", q:"What is the main benefit of a message queue between services?",
+    opts:["Stronger typing","Decoupling and asynchronous processing with buffering under load","Automatic encryption","Fewer servers needed"], a:1,
+    exp:"Producers and consumers no longer need to be up, fast, or scaled together — the queue absorbs spikes and retries failures." },
+  { id:"sys5", cat:"System Design", q:"What does a CDN primarily improve?",
+    opts:["Database write speed","Latency, by serving content from edge locations near users","Code compilation time","Password security"], a:1,
+    exp:"A CDN caches static (and some dynamic) content in servers geographically close to users, cutting round-trip time and origin load." },
+  { id:"sys6", cat:"System Design", q:"An operation is idempotent if…",
+    opts:["It runs in O(1)","Performing it multiple times has the same effect as once","It never fails","It requires no authentication"], a:1,
+    exp:"Idempotency makes retries safe — crucial in distributed systems where you can't know if a timed-out request actually succeeded." },
+  { id:"sys7", cat:"System Design", q:"Database sharding means…",
+    opts:["Compressing old rows","Splitting data across multiple databases by a key (e.g., user ID)","Encrypting each table","Duplicating the full dataset to replicas"], a:1,
+    exp:"Each shard holds a subset of the data, spreading storage and load. Full copies on multiple nodes is replication, not sharding." },
+  { id:"sys8", cat:"System Design", q:"Why do APIs implement rate limiting?",
+    opts:["To increase revenue only","To protect the service from overload and abuse, keeping it fair and available","To make responses smaller","To force clients to cache"], a:1,
+    exp:"Rate limits cap how fast any one client can hit the system — protecting capacity from bugs, scrapers, and denial-of-service patterns." },
+
+  { id:"sp1", cat:"Software Practices", q:"What distinguishes a unit test from an integration test?",
+    opts:["Unit tests are written after release","A unit test checks one component in isolation; an integration test checks components working together","Integration tests never use a database","Unit tests are slower"], a:1,
+    exp:"Unit tests isolate a function/class (fast, precise failures). Integration tests wire real pieces together (slower, catch interface mismatches)." },
+  { id:"sp2", cat:"Software Practices", q:"How does 'git rebase' differ from 'git merge'?",
+    opts:["Rebase deletes branches","Rebase replays your commits on top of the target, giving linear history; merge creates a merge commit","Merge rewrites commit hashes","They are aliases"], a:1,
+    exp:"Rebase rewrites your commits onto a new base (clean history, changed hashes — don't rebase shared branches). Merge preserves both histories with a merge commit." },
+  { id:"sp3", cat:"Software Practices", q:"The DRY principle warns against…",
+    opts:["Long functions","Duplicating knowledge/logic across the codebase","Using comments","Third-party libraries"], a:1,
+    exp:"'Don't Repeat Yourself': one authoritative place per piece of logic, so a change happens once — not in five drifting copies." },
+  { id:"sp4", cat:"Software Practices", q:"In SOLID, the Single Responsibility Principle says a class should…",
+    opts:["Have exactly one method","Have only one reason to change","Be a singleton","Never be inherited"], a:1,
+    exp:"One responsibility = one reason to change. A class doing parsing AND rendering AND persistence must change for three unrelated reasons." },
+  { id:"sp5", cat:"Software Practices", q:"Continuous Integration (CI) means…",
+    opts:["Deploying to production on every commit","Merging changes frequently, with automated builds and tests validating each one","Writing tests continuously for 8 hours","Integrating third-party APIs"], a:1,
+    exp:"CI keeps everyone's work merged and verified continuously, so integration problems surface within hours, not weeks. (Auto-deploy to prod is continuous deployment.)" },
+  { id:"sp6", cat:"Software Practices", q:"In semantic versioning (MAJOR.MINOR.PATCH), bumping MAJOR signals…",
+    opts:["A performance improvement","A breaking change to the public API","A security fix","A documentation update"], a:1,
+    exp:"MAJOR = breaking changes, MINOR = backwards-compatible features, PATCH = backwards-compatible fixes. Consumers rely on this contract." },
+  { id:"sp7", cat:"Software Practices", q:"'Technical debt' refers to…",
+    opts:["Money owed to software vendors","Future rework cost incurred by choosing a quick solution now over a better one","Bugs found in production","Unpaid developer salaries"], a:1,
+    exp:"Like financial debt, it can be a sensible trade — but it accrues 'interest' as the shortcut makes every future change slower until repaid." },
+  { id:"sp8", cat:"Software Practices", q:"The YAGNI principle advises…",
+    opts:["Always design for every future need","Don't build functionality until it's actually needed","Never refactor","Ship without tests"], a:1,
+    exp:"'You Aren't Gonna Need It': speculative features add complexity and maintenance cost now for needs that usually never materialize." },
+],
+
+/* ------------------- MECHANICAL (8 × 6) ------------------- */
+mechanical: [
+  { id:"mth1", cat:"Thermodynamics", q:"The first law of thermodynamics is a statement of…",
+    opts:["Entropy increase","Conservation of energy","Conservation of momentum","Heat flowing from hot to cold"], a:1,
+    exp:"ΔU = Q − W: the change in internal energy equals heat added minus work done. Energy is never created or destroyed, only converted." },
+  { id:"mth2", cat:"Thermodynamics", q:"The maximum efficiency of a Carnot engine depends only on…",
+    opts:["The working fluid used","The temperatures of the hot and cold reservoirs","The engine's speed","The pressure ratio"], a:1,
+    exp:"η = 1 − Tc/Th (absolute temperatures). No real engine between the same two reservoirs can beat it, whatever the fluid or design." },
+  { id:"mth3", cat:"Thermodynamics", q:"The second law of thermodynamics states that the entropy of an isolated system…",
+    opts:["Never decreases","Always decreases","Stays constant","Oscillates"], a:0,
+    exp:"Real processes are irreversible and generate entropy. Entropy of an isolated system stays constant only in the ideal reversible limit." },
+  { id:"mth4", cat:"Thermodynamics", q:"An isentropic process is…",
+    opts:["Constant pressure","Constant temperature","Reversible and adiabatic","Constant volume"], a:2,
+    exp:"No heat transfer (adiabatic) plus no irreversibilities (reversible) means no entropy change — the idealization used for turbines, compressors and nozzles." },
+  { id:"mth5", cat:"Thermodynamics", q:"Why can a refrigerator's COP (coefficient of performance) exceed 1?",
+    opts:["It violates the first law slightly","It moves heat rather than converting work into heat, so heat moved can exceed work input","Because of superconductivity","It cannot — COP is always below 1"], a:1,
+    exp:"COP = cooling delivered / work input. A refrigerator pumps heat from cold to hot; moving 3 kW of heat may only take 1 kW of work (COP = 3)." },
+  { id:"mth6", cat:"Thermodynamics", q:"Enthalpy is defined as…",
+    opts:["h = u + Pv","h = u − Pv","h = Q/T","h = cᵥ·T only"], a:0,
+    exp:"Enthalpy adds flow work (Pv) to internal energy (u) — which is why it's the natural energy measure for fluid streams in open systems (boilers, turbines)." },
+
+  { id:"mfl1", cat:"Fluid Mechanics", q:"The Reynolds number is the ratio of…",
+    opts:["Pressure to shear forces","Inertial to viscous forces","Gravity to surface tension","Kinetic to potential energy"], a:1,
+    exp:"Re = ρVL/μ. Low Re → viscosity dominates (laminar); high Re → inertia dominates (turbulent)." },
+  { id:"mfl2", cat:"Fluid Mechanics", q:"Bernoulli's equation assumes the flow is…",
+    opts:["Turbulent and compressible","Steady, incompressible, and inviscid along a streamline","Unsteady but frictionless","Any flow in a pipe"], a:1,
+    exp:"Bernoulli trades pressure, velocity, and elevation head — valid only when friction, compressibility, and unsteadiness are negligible." },
+  { id:"mfl3", cat:"Fluid Mechanics", q:"Pipe flow is generally considered laminar when the Reynolds number is below about…",
+    opts:["23","2,300","230,000","10"], a:1,
+    exp:"Below Re ≈ 2,300 disturbances are damped by viscosity; the transition zone runs to about 4,000, above which flow is turbulent." },
+  { id:"mfl4", cat:"Fluid Mechanics", q:"The continuity equation A₁V₁ = A₂V₂ for incompressible flow expresses…",
+    opts:["Conservation of energy","Conservation of mass","Conservation of momentum","Newton's viscosity law"], a:1,
+    exp:"Mass in = mass out: when the cross-section shrinks, velocity must rise to carry the same flow rate." },
+  { id:"mfl5", cat:"Fluid Mechanics", q:"Cavitation in a pump occurs when…",
+    opts:["Flow becomes turbulent","Local pressure drops below the liquid's vapor pressure, forming bubbles that collapse","The impeller spins too slowly","Water is too cold"], a:1,
+    exp:"Vapor bubbles form in low-pressure zones and implode violently on higher-pressure surfaces — eroding impellers and causing noise and vibration." },
+  { id:"mfl6", cat:"Fluid Mechanics", q:"The no-slip condition states that…",
+    opts:["Fluids cannot flow uphill","Fluid in contact with a solid surface has zero velocity relative to it","Pipes must be smooth","Boundary layers never form"], a:1,
+    exp:"Viscosity makes the fluid 'stick' to walls, creating the velocity gradient (boundary layer) responsible for viscous drag." },
+
+  { id:"mht1", cat:"Heat Transfer", q:"Conduction heat transfer is governed by…",
+    opts:["Newton's law of cooling","Fourier's law","Stefan-Boltzmann law","Fick's law"], a:1,
+    exp:"q = −kA(dT/dx): heat flux is proportional to the temperature gradient and the material's thermal conductivity k." },
+  { id:"mht2", cat:"Heat Transfer", q:"Radiation heat transfer between surfaces scales with…",
+    opts:["Temperature difference ΔT","T² of each surface","The fourth power of absolute temperature (T⁴)","log(T)"], a:2,
+    exp:"Stefan-Boltzmann: E = εσT⁴. Doubling absolute temperature multiplies radiated power by 16 — why radiation dominates at high temperatures." },
+  { id:"mht3", cat:"Heat Transfer", q:"Fins are added to a surface to…",
+    opts:["Increase surface area and enhance convective heat transfer","Increase thermal conductivity","Store heat","Block radiation"], a:0,
+    exp:"Convection is q = hAΔT — fins multiply the area A. That's why heat sinks, radiators, and air-cooled engines are covered in them." },
+  { id:"mht4", cat:"Heat Transfer", q:"A small Biot number (Bi < 0.1) means…",
+    opts:["The body's internal temperature is nearly uniform — lumped analysis is valid","Radiation dominates","Conduction is negligible","The surface is insulated"], a:0,
+    exp:"Bi = hL/k compares surface convection to internal conduction. When conduction wins, the body heats/cools as one lump at a single temperature." },
+  { id:"mht5", cat:"Heat Transfer", q:"Thermal resistances of a composite wall in series…",
+    opts:["Multiply together","Add together, like electrical resistors in series","Cancel out","Are averaged"], a:1,
+    exp:"R_total = ΣL/(kA) + 1/(hA)… — the electrical analogy (ΔT ↔ voltage, q ↔ current) makes multilayer problems simple." },
+  { id:"mht6", cat:"Heat Transfer", q:"The convection coefficient h appears in which relation?",
+    opts:["q = hAΔT (Newton's law of cooling)","q = −kA dT/dx","E = εσT⁴","Q = mcΔT"], a:0,
+    exp:"h lumps all the fluid-motion complexity into one coefficient; it depends on the fluid, velocity, and geometry — not just the material." },
+
+  { id:"mma1", cat:"Materials", q:"The yield strength of a material is the stress at which…",
+    opts:["It fractures","Plastic (permanent) deformation begins","It melts","Elastic behavior begins"], a:1,
+    exp:"Below yield, deformation is elastic and recoverable. Beyond it, the part is permanently deformed — usually the design limit for structures." },
+  { id:"mma2", cat:"Materials", q:"Young's modulus measures a material's…",
+    opts:["Hardness","Stiffness — the slope of the elastic stress-strain curve","Maximum strength","Toughness"], a:1,
+    exp:"E = stress/strain in the elastic region. Steel (~200 GPa) deflects far less than aluminum (~70 GPa) under the same load, regardless of strength." },
+  { id:"mma3", cat:"Materials", q:"Fatigue failure is caused by…",
+    opts:["A single overload","Repeated cyclic loading, even at stresses below yield","High temperature only","Corrosion only"], a:1,
+    exp:"Cracks nucleate and grow a little with each cycle until sudden fracture — the cause of most in-service mechanical failures (shafts, axles, aircraft skins)." },
+  { id:"mma4", cat:"Materials", q:"Quenching steel and then tempering it produces…",
+    opts:["A softer, weaker steel","High hardness (martensite) with restored toughness from tempering","No change","A corrosion-proof surface"], a:1,
+    exp:"Rapid quench traps carbon in hard, brittle martensite; tempering at moderate temperature trades a little hardness for much-needed toughness." },
+  { id:"mma5", cat:"Materials", q:"A ductile material differs from a brittle one because it…",
+    opts:["Is always weaker","Deforms plastically significantly before fracturing","Cannot be machined","Has no elastic region"], a:1,
+    exp:"Ductility gives visible warning (stretching, necking) before failure. Brittle materials (cast iron, ceramics, glass) snap with little deformation." },
+  { id:"mma6", cat:"Materials", q:"Hardness measures a material's resistance to…",
+    opts:["Cyclic loading","Localized plastic deformation (indentation/scratching)","Elastic deflection","Heat flow"], a:1,
+    exp:"Tests like Rockwell, Brinell, and Vickers press an indenter into the surface — hardness correlates with wear resistance and (in steels) tensile strength." },
+
+  { id:"msd1", cat:"Statics & Dynamics", q:"For a rigid body in static equilibrium…",
+    opts:["Only forces must balance","Only moments must balance","Both the sum of forces AND the sum of moments must be zero","Velocity must be zero everywhere"], a:2,
+    exp:"ΣF = 0 prevents translation; ΣM = 0 prevents rotation. Forgetting the moment equation is the classic statics mistake." },
+  { id:"msd2", cat:"Statics & Dynamics", q:"A two-force member in a structure carries…",
+    opts:["Bending moment only","Purely axial force (tension or compression) along the line joining its two joints","Torsion","Shear only"], a:1,
+    exp:"With forces at only two points, equilibrium forces them to be equal, opposite, and collinear — the foundation of truss analysis." },
+  { id:"msd3", cat:"Statics & Dynamics", q:"The maximum static friction force on a surface equals…",
+    opts:["μN — the friction coefficient times the normal force","The applied force always","The weight of the object","μ times the contact area"], a:0,
+    exp:"F ≤ μₛN, independent of contact area. Once sliding starts, kinetic friction (μₖ < μₛ) takes over." },
+  { id:"msd4", cat:"Statics & Dynamics", q:"The work-energy theorem states that the net work done on a body equals…",
+    opts:["Its change in kinetic energy","Its change in potential energy","Its momentum","The applied impulse"], a:0,
+    exp:"W_net = ΔKE — often the fastest route to speeds and distances without tracking forces through time." },
+  { id:"msd5", cat:"Statics & Dynamics", q:"Angular momentum of a system is conserved when…",
+    opts:["No net external torque acts on it","No forces act at all","The system is rigid","Friction is present"], a:0,
+    exp:"That's why a spinning skater speeds up when pulling arms in: moment of inertia drops, so angular velocity must rise to keep L = Iω constant." },
+  { id:"msd6", cat:"Statics & Dynamics", q:"The area moment of inertia (I) of a beam's cross-section determines its resistance to…",
+    opts:["Axial stretching","Bending","Thermal expansion","Wear"], a:1,
+    exp:"Bending stiffness scales with EI. Material far from the neutral axis contributes most (I depends on distance²) — which is why I-beams are shaped that way." },
+
+  { id:"mmd1", cat:"Machine Design", q:"The factor of safety is defined as…",
+    opts:["Applied stress ÷ material strength","Material strength ÷ applied stress","Cost of failure ÷ cost of part","Always exactly 2"], a:1,
+    exp:"FoS = strength/stress. It covers uncertainty in loads, materials, and analysis; how large it must be depends on consequences of failure." },
+  { id:"mmd2", cat:"Machine Design", q:"Stress concentrations occur at…",
+    opts:["Smooth, uniform sections","Geometric discontinuities like holes, notches, and sharp fillets","Painted surfaces","The center of a shaft"], a:1,
+    exp:"Force 'flow lines' crowd around discontinuities, multiplying local stress (factor Kt). Generous fillet radii are the standard cure — especially under fatigue." },
+  { id:"mmd3", cat:"Machine Design", q:"The endurance limit of a steel is the stress below which…",
+    opts:["It never yields","It can endure essentially infinite load cycles without fatigue failure","It won't corrode","It stays elastic for one cycle"], a:1,
+    exp:"Ferrous metals show a fatigue threshold (~half the ultimate strength, roughly). Aluminum has no true endurance limit — it always has finite fatigue life." },
+  { id:"mmd4", cat:"Machine Design", q:"In a gear pair with ratio 3:1 (reduction), the output shaft turns…",
+    opts:["3× faster with 3× the torque","3× slower with roughly 3× the torque","3× slower with ⅓ the torque","At the same speed"], a:1,
+    exp:"Power ≈ torque × speed is conserved (minus losses): reduce speed by 3, multiply torque by ~3. Gearboxes trade speed for torque." },
+  { id:"mmd5", cat:"Machine Design", q:"Why are bolts preloaded (tightened to a set tension) in structural joints?",
+    opts:["To make disassembly easier","To keep the joint clamped so the bolt sees only a fraction of the fluctuating load","To stretch the bolt past yield","Purely for corrosion protection"], a:1,
+    exp:"A properly preloaded joint transfers most load variation through the clamped members, dramatically improving the bolt's fatigue life and preventing loosening." },
+  { id:"mmd6", cat:"Machine Design", q:"A key on a shaft is used to…",
+    opts:["Reduce vibration","Transmit torque between the shaft and a hub (gear, pulley)","Support axial thrust","Seal lubricant"], a:1,
+    exp:"The key sits in matching keyways and carries the torque in shear — often sized as a mechanical 'fuse' to shear before costlier parts break." },
+
+  { id:"mmf1", cat:"Manufacturing", q:"Specifying tighter tolerances on a part generally…",
+    opts:["Reduces cost","Increases cost, often dramatically","Has no cost effect","Only affects appearance"], a:1,
+    exp:"Tighter tolerances demand better machines, slower operations, more inspection, and more scrap. Tolerance only what the function requires." },
+  { id:"mmf2", cat:"Manufacturing", q:"Porosity defects in castings are typically caused by…",
+    opts:["Overpolishing","Trapped gas and shrinkage during solidification","Excessive mold strength","Slow pouring only"], a:1,
+    exp:"Dissolved gases come out of solution and metal shrinks as it freezes; without proper venting, degassing, and risers, voids remain in the part." },
+  { id:"mmf3", cat:"Manufacturing", q:"The heat-affected zone (HAZ) of a weld is…",
+    opts:["The filler metal","Base metal near the weld whose microstructure was altered by heat — often a weak point","The clamp area","A cosmetic discoloration only"], a:1,
+    exp:"The HAZ wasn't melted but was heat-treated uncontrollably — it can be hardened, embrittled, or softened, and is a frequent site of cracking." },
+  { id:"mmf4", cat:"Manufacturing", q:"Parts made by layer-based 3D printing (FDM etc.) tend to be…",
+    opts:["Equally strong in all directions","Anisotropic — weaker across layer boundaries than along them","Stronger than forged parts","Impossible to test"], a:1,
+    exp:"Inter-layer bonding is weaker than in-layer material, so strength depends on build orientation — orient layers against the main load path." },
+  { id:"mmf5", cat:"Manufacturing", q:"Injection molding is best suited for…",
+    opts:["One-off prototypes","High-volume production of plastic parts, where high tooling cost is amortized","Large steel structures","Low-volume metal parts"], a:1,
+    exp:"Molds cost thousands to hundreds of thousands, but per-part cost and cycle time are tiny — economics flip in its favor at volume." },
+  { id:"mmf6", cat:"Manufacturing", q:"Cold working a metal (below recrystallization temperature)…",
+    opts:["Softens it","Increases strength and hardness via strain hardening, reducing ductility","Has no effect on properties","Melts the grain boundaries"], a:1,
+    exp:"Dislocations multiply and tangle, strengthening the metal but making it less ductile. Hot working avoids this because grains recrystallize continuously." },
+
+  { id:"mvc1", cat:"Vibrations & Control", q:"The natural frequency of a mass-spring system is…",
+    opts:["√(k/m)","√(m/k)","k·m","k/m²"], a:0,
+    exp:"ωₙ = √(k/m) rad/s: stiffer springs raise the frequency, more mass lowers it — the starting point of all vibration analysis." },
+  { id:"mvc2", cat:"Vibrations & Control", q:"Resonance occurs when…",
+    opts:["Damping is zero","The forcing frequency approaches the system's natural frequency, causing large amplitudes","The mass is too small","Temperature rises"], a:1,
+    exp:"Near resonance each push arrives in phase with the motion, pumping in energy — machinery must be designed to operate away from (or damp) resonances." },
+  { id:"mvc3", cat:"Vibrations & Control", q:"A damping ratio ζ = 1 corresponds to…",
+    opts:["Undamped oscillation","Critical damping — fastest return to equilibrium without oscillating","Unstable response","Infinite overshoot"], a:1,
+    exp:"ζ < 1 oscillates while decaying, ζ > 1 is sluggish; ζ = 1 is the boundary — the target for things like car suspensions and door closers." },
+  { id:"mvc4", cat:"Vibrations & Control", q:"The main purpose of feedback in a control system is to…",
+    opts:["Increase energy use","Reduce error and reject disturbances by acting on the measured output","Eliminate sensors","Speed up computers"], a:1,
+    exp:"Comparing measured output to the setpoint lets the controller correct for disturbances and model errors an open-loop system would never see." },
+  { id:"mvc5", cat:"Vibrations & Control", q:"In a PID controller, the integral term exists to…",
+    opts:["React to the rate of change","Eliminate steady-state error by accumulating past error","Add damping","Filter noise"], a:1,
+    exp:"Any persistent offset keeps accumulating in the integral until the controller output shifts enough to remove it — P alone typically leaves a residual error." },
+  { id:"mvc6", cat:"Vibrations & Control", q:"To isolate a machine from ground vibration, its mounts should make the natural frequency…",
+    opts:["Equal to the excitation frequency","Well below the excitation frequency (soft mounts)","Well above the excitation frequency (rigid mounts)","Irrelevant"], a:1,
+    exp:"Isolation happens above ~√2 × ωₙ — soft springs let the machine 'float' while the ground shakes. Stiff mounts transmit vibration directly." },
+],
+
+/* ------------------- ELECTRICAL (8 × 6) ------------------- */
+electrical: [
+  { id:"eca1", cat:"Circuit Analysis", q:"Kirchhoff's Current Law (KCL) states that…",
+    opts:["Voltage around a loop sums to zero","Currents entering a node sum to currents leaving it","Power in equals power out","Resistance is constant"], a:1,
+    exp:"KCL is conservation of charge at a node. KVL (voltages around a loop sum to zero) is its energy-conservation counterpart." },
+  { id:"eca2", cat:"Circuit Analysis", q:"Two resistors R₁ and R₂ in parallel have an equivalent resistance of…",
+    opts:["R₁ + R₂","(R₁·R₂)/(R₁+R₂)","R₁ − R₂","√(R₁R₂)"], a:1,
+    exp:"Parallel paths share current, so conductances add: 1/Req = 1/R₁ + 1/R₂. The result is always smaller than the smallest resistor." },
+  { id:"eca3", cat:"Circuit Analysis", q:"A Thevenin equivalent replaces a linear circuit with…",
+    opts:["A single capacitor","An ideal voltage source in series with a resistance","A current source in series with a resistance","A transformer"], a:1,
+    exp:"Any linear two-terminal network reduces to Vth + Rth in series (Norton is the current-source dual) — hugely simplifying load analysis." },
+  { id:"eca4", cat:"Circuit Analysis", q:"At DC steady state, an ideal capacitor behaves as…",
+    opts:["A short circuit","An open circuit","A resistor","An inductor"], a:1,
+    exp:"Once charged, no more current flows (i = C·dv/dt = 0). The inductor is the dual: at DC steady state it acts as a short circuit." },
+  { id:"eca5", cat:"Circuit Analysis", q:"Maximum power is transferred to a load when its resistance…",
+    opts:["Is as large as possible","Equals the source's internal (Thevenin) resistance","Is zero","Is twice the source resistance"], a:1,
+    exp:"R_load = R_source maximizes delivered power (at 50% efficiency) — the matching principle behind audio, RF, and antenna design." },
+  { id:"eca6", cat:"Circuit Analysis", q:"The time constant of an RC circuit is…",
+    opts:["R/C","R·C","C/R","R²C"], a:1,
+    exp:"τ = RC seconds: the capacitor reaches ~63% of its final voltage in one τ, and is considered fully settled after about 5τ." },
+
+  { id:"eel1", cat:"Electronics", q:"A silicon diode conducts significantly when…",
+    opts:["Reverse biased","Forward biased with roughly 0.7 V across it","Voltage is zero","Only above 5 V"], a:1,
+    exp:"Forward bias lowers the junction barrier; conduction ramps up near 0.6–0.7 V for silicon. Reverse bias blocks (until breakdown)." },
+  { id:"eel2", cat:"Electronics", q:"Compared to a BJT, a MOSFET is…",
+    opts:["Current-controlled with low input impedance","Voltage-controlled with very high input impedance","Always slower","Only usable in amplifiers"], a:1,
+    exp:"The MOSFET gate is insulated — it draws essentially no steady current — making MOSFETs ideal for dense logic and efficient switching." },
+  { id:"eel3", cat:"Electronics", q:"The 'virtual short' rule for an ideal op-amp with negative feedback says…",
+    opts:["Its output is shorted to ground","The two inputs sit at the same voltage while drawing no current","Its gain is 1","Its supply rails are equal"], a:1,
+    exp:"Infinite gain forces the feedback network to drive the differential input to ~0 V; zero input current completes the two rules that solve most op-amp circuits." },
+  { id:"eel4", cat:"Electronics", q:"A rectifier circuit converts…",
+    opts:["DC to AC","AC to DC","Voltage to current","Analog to digital"], a:1,
+    exp:"Diodes steer both halves of the AC wave to one polarity (half/full-wave); a filter capacitor then smooths it toward steady DC." },
+  { id:"eel5", cat:"Electronics", q:"When a transistor is used as a switch, it operates in…",
+    opts:["The active/linear region","Cutoff (off) and saturation (on)","Breakdown","Thermal runaway"], a:1,
+    exp:"Cutoff blocks current, saturation conducts with minimal voltage drop — both dissipate little power, unlike the linear region used for amplification." },
+  { id:"eel6", cat:"Electronics", q:"A Zener diode is commonly used for…",
+    opts:["Amplification","Voltage regulation/reference using its stable reverse-breakdown voltage","Rectifying mains power","Storing charge"], a:1,
+    exp:"Operated in controlled reverse breakdown, its voltage stays nearly constant across wide current changes — a simple reference or clamp." },
+
+  { id:"edl1", cat:"Digital Logic", q:"Which gate is 'universal' (any logic function can be built from it alone)?",
+    opts:["AND","OR","NAND","XOR"], a:2,
+    exp:"NAND (and NOR) are functionally complete — inverters, ANDs, ORs, and hence entire CPUs can be built from NANDs alone." },
+  { id:"edl2", cat:"Digital Logic", q:"The difference between a latch and a flip-flop is that a flip-flop is…",
+    opts:["Level-sensitive","Edge-triggered — it captures data only on a clock transition","Analog","Slower by definition"], a:1,
+    exp:"A latch is transparent while its enable is active; a flip-flop samples only at the clock edge — the basis of synchronous design." },
+  { id:"edl3", cat:"Digital Logic", q:"Binary 1011 equals decimal…",
+    opts:["7","11","13","9"], a:1,
+    exp:"1·8 + 0·4 + 1·2 + 1·1 = 11." },
+  { id:"edl4", cat:"Digital Logic", q:"A Karnaugh map is used to…",
+    opts:["Simplify Boolean expressions by grouping adjacent 1s","Route printed circuit boards","Measure propagation delay","Convert analog to digital"], a:0,
+    exp:"Adjacent cells differ by one variable, so groups of 1s reveal terms that can be merged — minimizing gate count." },
+  { id:"edl5", cat:"Digital Logic", q:"'Setup time' of a flip-flop is the interval during which…",
+    opts:["The clock must stay high","Data must be stable BEFORE the clock edge","Power must be applied","The output settles"], a:1,
+    exp:"Violating setup (or hold — stability after the edge) risks metastability: an output stuck between 0 and 1. It limits maximum clock frequency." },
+  { id:"edl6", cat:"Digital Logic", q:"An n-bit ADC divides its input range into…",
+    opts:["n levels","2ⁿ quantization levels","n² levels","10n levels"], a:1,
+    exp:"Each added bit doubles the resolution: a 12-bit ADC resolves 4,096 levels — about 1.2 mV steps on a 5 V range." },
+
+  { id:"eem1", cat:"Electromagnetics", q:"Faraday's law states that an EMF is induced by…",
+    opts:["A steady magnetic field","A changing magnetic flux through a circuit","A constant current","High resistance"], a:1,
+    exp:"EMF = −dΦ/dt. Motion, rotation, or AC — anything that changes flux — induces voltage. It's how generators and transformers work." },
+  { id:"eem2", cat:"Electromagnetics", q:"Lenz's law says the induced current flows so as to…",
+    opts:["Aid the change in flux","Oppose the change in flux that created it","Maximize power","Heat the conductor"], a:1,
+    exp:"Nature resists the change (a consequence of energy conservation) — the origin of back-EMF in motors and braking in eddy-current systems." },
+  { id:"eem3", cat:"Electromagnetics", q:"Why do transformers only work with AC?",
+    opts:["DC melts the windings","Induction requires a changing flux; steady DC creates none","AC is cheaper","They work equally well with DC"], a:1,
+    exp:"With DC, flux is constant, so no voltage is induced in the secondary — and the primary looks like a near-short, drawing damaging current." },
+  { id:"eem4", cat:"Electromagnetics", q:"The skin effect causes high-frequency AC current to…",
+    opts:["Flow mostly near the conductor's surface, raising effective resistance","Flow through the core only","Stop completely","Reverse direction"], a:0,
+    exp:"Induced eddy currents push current outward as frequency rises — why RF conductors are silver-plated or stranded (litz wire)." },
+  { id:"eem5", cat:"Electromagnetics", q:"The capacitance of a parallel-plate capacitor increases with…",
+    opts:["Larger plate separation","Larger plate area, smaller gap, and higher-permittivity dielectric","Higher frequency","Thicker plates"], a:1,
+    exp:"C = εA/d: geometry and dielectric set capacitance; frequency and plate thickness don't." },
+  { id:"eem6", cat:"Electromagnetics", q:"The force on a current-carrying conductor in a magnetic field is…",
+    opts:["F = IL×B — perpendicular to both current and field","Parallel to the field","Along the current direction","Zero unless the wire moves"], a:0,
+    exp:"This Lorentz force on the wire is the working principle of every electric motor; the right-hand rule gives its direction." },
+
+  { id:"eps1", cat:"Power Systems", q:"Power factor is defined as…",
+    opts:["Apparent power ÷ real power","Real power ÷ apparent power (cos φ)","Voltage ÷ current","Reactive power ÷ real power"], a:1,
+    exp:"PF = P/S = cos φ. Low PF means extra current for the same useful power — utilities penalize it, and capacitor banks correct it." },
+  { id:"eps2", cat:"Power Systems", q:"A key advantage of three-phase power over single-phase is…",
+    opts:["Higher frequency","Constant instantaneous power delivery and less conductor material per watt","No need for transformers","It's inherently DC"], a:1,
+    exp:"Three balanced phases sum to constant power (motors run smoothly) and transmit more power per kilogram of copper." },
+  { id:"eps3", cat:"Power Systems", q:"Electricity is transmitted at very high voltage in order to…",
+    opts:["Charge devices faster","Reduce current, and therefore I²R losses, for a given power","Make lines safer to touch","Avoid using transformers"], a:1,
+    exp:"P = VI: raising V drops I proportionally, and line losses fall with I². Transformers step it back down near consumers." },
+  { id:"eps4", cat:"Power Systems", q:"Unlike a fuse, a circuit breaker…",
+    opts:["Reacts to overcurrent and can be reset and reused","Must be replaced after each fault","Only protects against overvoltage","Works only on DC"], a:0,
+    exp:"A fuse sacrifices itself (melting element); a breaker trips a mechanism magnetically/thermally and resets — same protective role, reusable." },
+  { id:"eps5", cat:"Power Systems", q:"Reactive power (VARs)…",
+    opts:["Does useful work in the load","Oscillates between source and reactive components, sustaining fields but doing no net work","Is always negligible","Only exists in DC circuits"], a:1,
+    exp:"Inductors and capacitors exchange energy with the source each cycle. It does no net work yet occupies line and transformer capacity." },
+  { id:"eps6", cat:"Power Systems", q:"The main purpose of grounding (earthing) an electrical installation is…",
+    opts:["To improve efficiency","Safety — providing a low-impedance fault path so protection trips and touch voltages stay low","To reduce the power bill","To filter harmonics"], a:1,
+    exp:"A solid ground path lets fault current flow large enough to trip breakers quickly, and keeps exposed metal near earth potential." },
+
+  { id:"ess1", cat:"Signals & Systems", q:"The Nyquist criterion says a signal must be sampled at…",
+    opts:["Its exact highest frequency","More than twice its highest frequency component","Half its bandwidth","Any convenient rate"], a:1,
+    exp:"fs > 2·fmax preserves all information. That's why 44.1 kHz audio covers ~20 kHz hearing." },
+  { id:"ess2", cat:"Signals & Systems", q:"Aliasing occurs when…",
+    opts:["A signal is amplified too much","Undersampling makes high frequencies masquerade as false low frequencies","A filter is too sharp","Two signals are added"], a:1,
+    exp:"Frequencies above fs/2 fold back into the band. Anti-alias (low-pass) filtering BEFORE sampling is the only cure — it can't be fixed afterwards." },
+  { id:"ess3", cat:"Signals & Systems", q:"The Fourier transform expresses a signal as…",
+    opts:["A sum of exponential decays","Its frequency-domain content — a combination of sinusoids","A polynomial","A binary sequence"], a:1,
+    exp:"Time and frequency are two views of the same signal; filters, modulation, and spectra all become simple algebra in the frequency domain." },
+  { id:"ess4", cat:"Signals & Systems", q:"A linear time-invariant (LTI) system is completely characterized by…",
+    opts:["Its power rating","Its impulse response","Its size","Its input amplitude"], a:1,
+    exp:"The output is the input convolved with the impulse response h(t) — equivalently, multiplication by the frequency response H(f)." },
+  { id:"ess5", cat:"Signals & Systems", q:"Convolution in the time domain corresponds to what in the frequency domain?",
+    opts:["Addition","Multiplication","Differentiation","Integration"], a:1,
+    exp:"y(t) = x(t)∗h(t) ⇔ Y(f) = X(f)·H(f) — the property that makes frequency-domain analysis so powerful." },
+  { id:"ess6", cat:"Signals & Systems", q:"A low-pass filter…",
+    opts:["Passes frequencies below its cutoff and attenuates those above","Passes only high frequencies","Blocks DC","Amplifies noise"], a:0,
+    exp:"Used for smoothing, anti-aliasing, and noise reduction. High-pass, band-pass, and band-stop are its complements." },
+
+  { id:"ecs1", cat:"Control Systems", q:"The essential difference between open-loop and closed-loop control is…",
+    opts:["Closed-loop uses feedback from the measured output; open-loop does not","Open-loop is always digital","Closed-loop needs no sensors","Open-loop is more accurate"], a:0,
+    exp:"Feedback lets the controller correct disturbances and model errors — a toaster is open-loop; a thermostat is closed-loop." },
+  { id:"ecs2", cat:"Control Systems", q:"A continuous LTI system is stable when all its poles…",
+    opts:["Lie in the right half of the s-plane","Lie in the left half of the s-plane","Are at the origin","Are purely imaginary"], a:1,
+    exp:"Left-half-plane poles mean all response modes decay exponentially. Any right-half-plane pole grows without bound — instability." },
+  { id:"ecs3", cat:"Control Systems", q:"In a PID controller, the derivative term…",
+    opts:["Eliminates steady-state error","Reacts to the error's rate of change, adding damping and reducing overshoot","Increases oscillation","Stores past error"], a:1,
+    exp:"D anticipates where the error is heading and brakes early. Its weakness: it amplifies measurement noise, so it's often filtered or kept small." },
+  { id:"ecs4", cat:"Control Systems", q:"Gain margin and phase margin measure…",
+    opts:["Controller cost","How far the loop is from instability — its robustness","Sensor accuracy","Actuator speed"], a:1,
+    exp:"They quantify how much extra gain or phase lag the loop tolerates before oscillating — healthy designs keep comfortable margins for model error." },
+  { id:"ecs5", cat:"Control Systems", q:"A transfer function is…",
+    opts:["The ratio of output to input in the Laplace domain, assuming zero initial conditions","A wiring diagram","The system's power efficiency","A lookup table"], a:0,
+    exp:"G(s) = Y(s)/U(s) packages the system's dynamics algebraically — poles and zeros of G(s) reveal stability and response shape at a glance." },
+  { id:"ecs6", cat:"Control Systems", q:"Persistent steady-state error in a control loop is typically removed by…",
+    opts:["More derivative action","Adding integral action (or an integrator in the loop)","Lowering the gain to zero","Faster sampling"], a:1,
+    exp:"An integrator keeps accumulating any nonzero error until the output shifts enough to cancel it — pure P control generally leaves an offset." },
+
+  { id:"ema1", cat:"Electrical Machines", q:"'Slip' in an induction motor is…",
+    opts:["Loose windings","The relative difference between synchronous field speed and rotor speed","A type of bearing failure","Voltage drop at start"], a:1,
+    exp:"The rotor must lag the rotating field for currents to be induced — no slip, no torque. Typical full-load slip is a few percent." },
+  { id:"ema2", cat:"Electrical Machines", q:"The synchronous speed of an AC machine is…",
+    opts:["120·f / (number of poles), in rpm","f × poles","Independent of frequency","Always 3600 rpm"], a:0,
+    exp:"Ns = 120f/p: a 4-pole machine on 50 Hz spins its field at 1500 rpm (1800 rpm at 60 Hz)." },
+  { id:"ema3", cat:"Electrical Machines", q:"The speed of a separately-excited DC motor is most directly controlled by…",
+    opts:["Changing the brush material","Varying the armature voltage","Painting the housing","Adding more poles"], a:1,
+    exp:"Speed is roughly proportional to armature voltage (minus IR drop) at constant field. Weakening the field raises speed above base speed." },
+  { id:"ema4", cat:"Electrical Machines", q:"A transformer with turns ratio N₁:N₂ transforms voltage as…",
+    opts:["V₁/V₂ = N₂/N₁","V₁/V₂ = N₁/N₂","V₁·V₂ = N₁·N₂","Voltage is unchanged"], a:1,
+    exp:"Voltage scales with the turns ratio while current scales inversely — an ideal transformer conserves power (V₁I₁ = V₂I₂)." },
+  { id:"ema5", cat:"Electrical Machines", q:"When started direct-on-line, an induction motor draws…",
+    opts:["Less current than at full load","A large inrush current, typically 5–7× rated current","Exactly rated current","No current until loaded"], a:1,
+    exp:"At standstill, slip = 1 and the motor looks like a short-circuited transformer. Star-delta starters, soft starters, or VFDs limit the inrush." },
+  { id:"ema6", cat:"Electrical Machines", q:"A generator converts…",
+    opts:["Electrical energy to mechanical energy","Mechanical energy to electrical energy","Heat directly to electricity","AC to DC"], a:1,
+    exp:"A prime mover (turbine, engine) spins conductors through a magnetic field, inducing EMF — the exact reverse of motor action." },
+],
+
+/* ------------------- CIVIL (8 × 6) ------------------- */
+civil: [
+  { id:"cst1", cat:"Structural Analysis", q:"The bending stress in a beam is given by…",
+    opts:["σ = Mc/I","σ = F/A only","σ = VQ/Ib","σ = PL/AE"], a:0,
+    exp:"Flexure formula: stress grows with bending moment M and distance c from the neutral axis, and shrinks with the section's moment of inertia I." },
+  { id:"cst2", cat:"Structural Analysis", q:"For a simply supported beam with uniform load w over span L, the maximum bending moment is…",
+    opts:["wL²/8, at midspan","wL²/2, at the supports","wL/4","wL²/12"], a:0,
+    exp:"M_max = wL²/8 at the center — one of the most-used results in structural design. (Fixed-end beams see wL²/12 at the supports.)" },
+  { id:"cst3", cat:"Structural Analysis", q:"A structure is statically indeterminate when…",
+    opts:["It is unstable","It has more unknown reactions/forces than equilibrium equations can solve","It carries no load","It is made of steel"], a:1,
+    exp:"Extra redundancy requires compatibility (deformation) conditions to analyze — and gives alternate load paths that improve robustness." },
+  { id:"cst4", cat:"Structural Analysis", q:"Euler buckling governs the failure of…",
+    opts:["Short, stocky columns","Long, slender columns, which fail by instability well below material strength","Beams in bending","Welded joints"], a:1,
+    exp:"P_cr = π²EI/(KL)²: capacity falls with the square of effective length. Slender columns buckle sideways long before the material yields." },
+  { id:"cst5", cat:"Structural Analysis", q:"Along a beam, shear force V and bending moment M are related by…",
+    opts:["V = dM/dx","M = dV/dx","V = M·x","They are independent"], a:0,
+    exp:"Shear is the slope of the moment diagram (and load intensity is the slope of the shear diagram) — the key to drawing V/M diagrams quickly." },
+  { id:"cst6", cat:"Structural Analysis", q:"In an idealized truss, every member is assumed to carry…",
+    opts:["Bending and shear","Only axial force (tension or compression), with pinned joints and loads at nodes","Torsion","Moments at both ends"], a:1,
+    exp:"Pin-jointed members loaded only at their ends are two-force members — pure axial load — which makes trusses light and easy to analyze." },
+
+  { id:"ccs1", cat:"Concrete & Steel", q:"Steel reinforcement is placed in concrete primarily because concrete is…",
+    opts:["Too heavy","Strong in compression but weak in tension — rebar carries the tension","Too expensive alone","Non-fireproof"], a:1,
+    exp:"Concrete's tensile strength is ~10% of its compressive strength. Rebar in the tension zones lets the composite section resist bending." },
+  { id:"ccs2", cat:"Concrete & Steel", q:"Lowering the water-cement ratio of a concrete mix generally…",
+    opts:["Weakens it","Increases its strength (at some cost to workability)","Has no effect","Only changes the color"], a:1,
+    exp:"Excess water leaves capillary pores when it evaporates. Less water → denser paste → stronger, more durable concrete; plasticizers restore workability." },
+  { id:"ccs3", cat:"Concrete & Steel", q:"Why must fresh concrete be cured (kept moist) for days after pouring?",
+    opts:["To wash away impurities","Cement gains strength by hydration, which needs water over time","To cool the aggregate","To prevent rebar rusting during the pour"], a:1,
+    exp:"If concrete dries early, hydration stops and it never reaches design strength — plus surface shrinkage cracks appear. Standard benchmark: 28-day strength." },
+  { id:"ccs4", cat:"Concrete & Steel", q:"The concrete 'cover' over reinforcement exists mainly to…",
+    opts:["Make surfaces smooth","Protect the steel from corrosion and fire","Add weight","Reduce cement usage"], a:1,
+    exp:"Concrete's alkalinity passivates steel; adequate cover delays chloride/carbonation attack and insulates rebar in a fire. Insufficient cover → spalling." },
+  { id:"ccs5", cat:"Concrete & Steel", q:"A major advantage of structural steel over concrete is…",
+    opts:["It never needs maintenance","High strength-to-weight ratio and ductility, giving warning before failure","It is fireproof","It cannot buckle"], a:1,
+    exp:"Steel's ductility lets structures redistribute load and deform visibly before collapse. Trade-offs: corrosion protection and fireproofing are required." },
+  { id:"ccs6", cat:"Concrete & Steel", q:"Concrete strength is conventionally specified at an age of…",
+    opts:["24 hours","7 days","28 days","1 year"], a:2,
+    exp:"By 28 days moist-cured concrete has gained the large majority of its strength, so f'c at 28 days is the standard design and acceptance value." },
+
+  { id:"cgt1", cat:"Geotechnical", q:"The bearing capacity of a soil is…",
+    opts:["Its weight per cubic meter","The maximum pressure it can support without shear failure","Its water content","Its color grade"], a:1,
+    exp:"Foundations are sized so applied pressure stays below allowable bearing capacity (ultimate ÷ safety factor), also checking settlement." },
+  { id:"cgt2", cat:"Geotechnical", q:"Consolidation settlement in clay is slow because…",
+    opts:["Clay is elastic","Water must slowly squeeze out of low-permeability pores as the soil compresses","Clay is too strong","It only happens in winter"], a:1,
+    exp:"Load initially goes to pore water; as it drains over months or years, stress transfers to the soil skeleton and the ground settles — unlike fast-draining sand." },
+  { id:"cgt3", cat:"Geotechnical", q:"Soil liquefaction during earthquakes happens when…",
+    opts:["Soil melts from friction heat","Saturated loose sand loses strength as shaking raises pore water pressure","Bedrock cracks","Clay dries out"], a:1,
+    exp:"Cyclic shaking makes loose saturated sand try to densify; trapped water pressure rises until effective stress → 0 and the ground behaves like a liquid." },
+  { id:"cgt4", cat:"Geotechnical", q:"The effective stress in a soil equals…",
+    opts:["Total stress plus pore pressure","Total stress minus pore water pressure","Pore pressure alone","Twice the total stress"], a:1,
+    exp:"σ' = σ − u. Only effective stress (carried by grain-to-grain contact) controls soil strength and compression — the central principle of soil mechanics." },
+  { id:"cgt5", cat:"Geotechnical", q:"Atterberg limits are used to…",
+    opts:["Measure concrete slump","Classify fine-grained soils by their plasticity (liquid and plastic limits)","Test steel ductility","Estimate rainfall"], a:1,
+    exp:"The water contents at which a clay flows (LL) or crumbles (PL) — and the plasticity index between them — predict its engineering behavior." },
+  { id:"cgt6", cat:"Geotechnical", q:"A retaining wall must be checked against which failure modes?",
+    opts:["Only aesthetics","Overturning, sliding, and bearing capacity failure","Only corrosion","Only settlement"], a:1,
+    exp:"Lateral earth pressure tries to tip the wall, slide it, and overload the soil beneath its toe — each mode gets its own safety factor, plus global stability." },
+
+  { id:"chy1", cat:"Hydraulics & Hydrology", q:"Manning's equation is used to estimate…",
+    opts:["Pipe wall thickness","Flow velocity in open channels from slope, roughness, and geometry","Groundwater age","Rainfall intensity"], a:1,
+    exp:"V = (1/n)R^(2/3)S^(1/2): rougher channels (higher n) flow slower — the workhorse formula for canals, rivers, and storm sewers." },
+  { id:"chy2", cat:"Hydraulics & Hydrology", q:"Darcy's law describes…",
+    opts:["Flood routing","Groundwater flow driven by the hydraulic gradient through permeable media","Wave action","Evaporation"], a:1,
+    exp:"q = −k·i: seepage velocity is permeability times hydraulic gradient — governing well yields, seepage under dams, and drainage design." },
+  { id:"chy3", cat:"Hydraulics & Hydrology", q:"A '100-year flood' means a flood that…",
+    opts:["Happens exactly once a century","Has a 1% probability of being equaled or exceeded in any given year","Lasts 100 days","Occurred 100 years ago"], a:1,
+    exp:"It's an annual exceedance probability, not a schedule — two 100-year floods can hit in consecutive years. Over 30 years, the chance of at least one is ~26%." },
+  { id:"chy4", cat:"Hydraulics & Hydrology", q:"Urbanization typically affects storm runoff by…",
+    opts:["Reducing peak flows","Increasing peak flows and speeding up runoff due to impervious surfaces","Eliminating floods","Only changing water color"], a:1,
+    exp:"Roofs and pavement stop infiltration, so more rain runs off faster — why detention basins and permeable pavements are required in development." },
+  { id:"chy5", cat:"Hydraulics & Hydrology", q:"Water hammer is…",
+    opts:["A tool for testing pipes","A pressure surge caused by suddenly stopping flow (e.g., rapid valve closure)","Erosion at pipe bends","Freezing damage"], a:1,
+    exp:"The moving water column's momentum converts to a pressure wave that can burst pipes — mitigated by slow-closing valves, surge tanks, and air chambers." },
+  { id:"chy6", cat:"Hydraulics & Hydrology", q:"Weirs and orifices are commonly used in hydraulic engineering to…",
+    opts:["Strengthen dams","Measure and control flow rates","Filter sediment","Aerate water only"], a:1,
+    exp:"Head over a weir (or through an orifice) relates directly to discharge via calibrated formulas — simple, reliable flow measurement and regulation." },
+
+  { id:"ctr1", cat:"Transportation", q:"Stopping sight distance is the sum of…",
+    opts:["Vehicle length + road width","Perception-reaction distance + braking distance","Lane width + shoulder width","Signal spacing"], a:1,
+    exp:"The driver first travels during perception-reaction time (~2.5 s in design), then brakes to a stop — roads must provide visibility for both." },
+  { id:"ctr2", cat:"Transportation", q:"'Level of Service' (LOS) in traffic engineering grades…",
+    opts:["Pavement smoothness","Operational quality of traffic flow from A (free flow) to F (breakdown)","Driver skill","Toll prices"], a:1,
+    exp:"LOS translates density, speed, and delay into letter grades used to evaluate and justify roadway improvements." },
+  { id:"ctr3", cat:"Transportation", q:"Superelevation on a highway curve is…",
+    opts:["Extra lanes","Banking the roadway cross-slope to help counteract lateral (centripetal) demand","A speed bump","Raised signage"], a:1,
+    exp:"Tilting the road lets a component of gravity supply part of the curve force, reducing reliance on tire friction — designed with curve radius and speed." },
+  { id:"ctr4", cat:"Transportation", q:"The main difference between flexible and rigid pavement is…",
+    opts:["Color","Flexible (asphalt) spreads load through layered structure; rigid (concrete slab) distributes load by slab bending","Rigid is always cheaper","Flexible lasts forever"], a:1,
+    exp:"Asphalt layers rely on the whole structure and subgrade; a concrete slab bridges weak spots by acting as a stiff plate. Each has distinct failure modes and maintenance." },
+  { id:"ctr5", cat:"Transportation", q:"The 'design speed' of a road determines…",
+    opts:["The legal speed limit only","Its geometric standards — curve radii, sight distances, superelevation","Fuel taxes","Traffic light timing only"], a:1,
+    exp:"Geometry is designed to be safe at the design speed; the posted limit is a separate (usually lower) regulatory decision." },
+  { id:"ctr6", cat:"Transportation", q:"Under ideal conditions, the capacity of one freeway lane is roughly…",
+    opts:["200 vehicles/hour","2,000–2,400 vehicles/hour","20,000 vehicles/hour","50 vehicles/hour"], a:1,
+    exp:"About one vehicle every 1.5–2 seconds. Real capacity drops with trucks, grades, narrow lanes, and merging turbulence." },
+
+  { id:"csu1", cat:"Surveying", q:"A benchmark in surveying is…",
+    opts:["A quality test","A fixed point of known elevation used as a reference","The highest point on site","A type of theodolite"], a:1,
+    exp:"Leveling runs start and close on benchmarks so all site elevations tie to a common datum and errors can be checked." },
+  { id:"csu2", cat:"Surveying", q:"Differential leveling determines…",
+    opts:["Horizontal angles","Elevation differences between points using a level and graduated rod","Property boundaries","Soil type"], a:1,
+    exp:"Backsight and foresight rod readings give the rise or fall between points — the fundamental method for establishing site elevations." },
+  { id:"csu3", cat:"Surveying", q:"A total station measures…",
+    opts:["Only distances","Both angles and distances electronically, computing coordinates","Only elevations","Ground temperature"], a:1,
+    exp:"It combines an electronic theodolite with an EDM (electronic distance measurement), producing 3D point coordinates directly." },
+  { id:"csu4", cat:"Surveying", q:"Centimeter-level GNSS/GPS accuracy for surveying is achieved using…",
+    opts:["A phone app","Differential corrections from a base station (DGPS/RTK)","Longer observation with one receiver only","Higher antennas"], a:1,
+    exp:"A base station at a known point measures the moment's satellite errors and streams corrections to the rover — RTK gets ~1–2 cm in real time." },
+  { id:"csu5", cat:"Surveying", q:"Closely spaced contour lines on a topographic map indicate…",
+    opts:["Flat ground","A steep slope","A river","Property lines"], a:1,
+    exp:"Each contour is a constant-elevation line; when they crowd together, elevation changes fast over a short distance — steep terrain." },
+  { id:"csu6", cat:"Surveying", q:"When a closed traverse doesn't return exactly to its start, the misclosure is…",
+    opts:["Ignored","Checked against allowable limits and adjusted (e.g., compass/Bowditch rule)","Proof the site moved","Fixed by remeasuring one line only"], a:1,
+    exp:"Small closure errors are inevitable; if within tolerance they are distributed mathematically among the measurements — if not, the work is redone." },
+
+  { id:"ccm1", cat:"Construction Mgmt", q:"The critical path in a project schedule is…",
+    opts:["The most dangerous site route","The longest chain of dependent activities, which sets the minimum project duration","The most expensive task list","The inspection sequence"], a:1,
+    exp:"Activities on the critical path have zero float — delaying any of them delays the whole project. Management attention concentrates there." },
+  { id:"ccm2", cat:"Construction Mgmt", q:"'Float' (slack) of an activity is…",
+    opts:["Extra budget","How long it can be delayed without delaying project completion","Overtime hours","Concrete curing time"], a:1,
+    exp:"Non-critical activities have float to absorb hiccups. When float hits zero, the activity has joined the critical path." },
+  { id:"ccm3", cat:"Construction Mgmt", q:"A Gantt chart displays…",
+    opts:["Cash flow only","Activities as horizontal bars along a timeline, showing durations and overlap","Soil layers","Organization hierarchy"], a:1,
+    exp:"It's the standard visual schedule — simple to read for progress tracking, often paired with network diagrams that expose the logic links." },
+  { id:"ccm4", cat:"Construction Mgmt", q:"A change order is…",
+    opts:["A verbal instruction to workers","A documented modification to the contract's scope, cost, or schedule","A new employee assignment","A safety violation report"], a:1,
+    exp:"Changes are inevitable; documenting scope/cost/time impact and getting agreement BEFORE the work protects both owner and contractor from disputes." },
+  { id:"ccm5", cat:"Construction Mgmt", q:"In earned value management, a Cost Performance Index (CPI) below 1.0 means…",
+    opts:["The project is under budget","The project is over budget — work performed cost more than planned","The schedule is ahead","Quality is failing"], a:1,
+    exp:"CPI = earned value ÷ actual cost. CPI 0.9 means every $1 spent produced only $0.90 of planned work. (SPI is the schedule twin.)" },
+  { id:"ccm6", cat:"Construction Mgmt", q:"A punch list is…",
+    opts:["A worker attendance sheet","The list of remaining defects/incomplete items to fix before final acceptance","Demolition instructions","A tool inventory"], a:1,
+    exp:"Compiled at substantial completion during the walkthrough; final payment and handover typically hinge on clearing it." },
+
+  { id:"cen1", cat:"Environmental", q:"BOD (Biochemical Oxygen Demand) measures…",
+    opts:["Water temperature","The oxygen consumed by microbes degrading organic matter — an indicator of water pollution","Dissolved minerals","Water hardness"], a:1,
+    exp:"High-BOD wastewater strips dissolved oxygen from receiving waters, suffocating aquatic life — the core parameter of wastewater treatment design." },
+  { id:"cen2", cat:"Environmental", q:"Primary treatment in a wastewater plant consists of…",
+    opts:["Disinfection","Physical settling/screening to remove solids","Biological digestion","Reverse osmosis"], a:1,
+    exp:"Screens and sedimentation tanks remove grit and settleable solids; secondary (biological) treatment then consumes dissolved organics." },
+  { id:"cen3", cat:"Environmental", q:"Drinking water is disinfected primarily to…",
+    opts:["Improve its taste","Kill pathogenic microorganisms (chlorination, UV, ozone)","Soften it","Add minerals"], a:1,
+    exp:"Disinfection is the final barrier against waterborne disease; chlorine has the advantage of a lasting residual in the distribution network." },
+  { id:"cen4", cat:"Environmental", q:"Modern landfills are built with engineered liners to…",
+    opts:["Support trucks","Prevent leachate from contaminating soil and groundwater","Speed decomposition","Trap heat"], a:1,
+    exp:"Clay + geomembrane liners plus leachate collection systems isolate the contaminated liquid percolating through waste — with gas collection above." },
+  { id:"cen5", cat:"Environmental", q:"A water sample with pH 5 is…",
+    opts:["Neutral","Acidic","Basic (alkaline)","Sterile"], a:1,
+    exp:"pH 7 is neutral; below is acidic, above is basic. The scale is logarithmic — pH 5 is 100× more acidic than pH 7. Acidity drives corrosion and aquatic toxicity." },
+  { id:"cen6", cat:"Environmental", q:"An Environmental Impact Assessment (EIA) is performed…",
+    opts:["After construction ends","Before project approval, to evaluate and mitigate its environmental effects","Only if an accident occurs","Every 50 years"], a:1,
+    exp:"The EIA studies effects on air, water, ecosystems, and communities, compares alternatives, and defines mitigation — informing the approval decision." },
+],
+
+/* ------------------- CHEMICAL (8 × 6) ------------------- */
+chemical: [
+  { id:"cmb1", cat:"Material & Energy Balances", q:"At steady state, the accumulation term in a balance equation is…",
+    opts:["Equal to the input","Zero — input equals output plus consumption/generation","Always negative","Equal to the generation"], a:1,
+    exp:"Steady state means nothing changes with time inside the system, so accumulation = 0. Everything entering must leave, react away, or be generated." },
+  { id:"cmb2", cat:"Material & Energy Balances", q:"The 'limiting reactant' in a reaction is the one that…",
+    opts:["Costs the most","Would run out first, determining the maximum possible product","Reacts slowest","Has the largest molar mass"], a:1,
+    exp:"All conversion and yield calculations are referenced to the limiting reactant — excess reactants remain when it is exhausted." },
+  { id:"cmb3", cat:"Material & Energy Balances", q:"Why do processes with recycle streams usually include a purge?",
+    opts:["To increase pressure","To prevent inerts and impurities from accumulating endlessly in the loop","To cool the reactor","To measure flow"], a:1,
+    exp:"Inerts entering with the feed have no exit in a closed recycle loop — a small purge stream bleeds them off at the cost of losing some reactant." },
+  { id:"cmb4", cat:"Material & Energy Balances", q:"The purpose of recycling unreacted feed back to a reactor is to…",
+    opts:["Dilute the product","Raise the overall conversion of fresh feed","Reduce equipment size","Cool the process"], a:1,
+    exp:"Single-pass conversion may be low (equilibrium or kinetics), but recycling unreacted material makes the overall conversion of fresh feed approach 100%." },
+  { id:"cmb5", cat:"Material & Energy Balances", q:"Choosing a 'basis of calculation' (e.g., 100 kg of feed) is done to…",
+    opts:["Satisfy regulations","Anchor the balance arithmetic to one convenient quantity","Set the plant capacity","Define the reaction rate"], a:1,
+    exp:"Balances are ratios — solving on a convenient basis and scaling afterwards is far easier than carrying the true (often unknown) flow through the algebra." },
+  { id:"cmb6", cat:"Material & Energy Balances", q:"The mole fractions of all components in a mixture must…",
+    opts:["Each exceed 0.5","Sum to exactly 1","Sum to the total moles","Be equal"], a:1,
+    exp:"A fraction is a share of the whole — Σxᵢ = 1 is also the consistency check that catches most balance mistakes." },
+
+  { id:"cth1", cat:"Thermodynamics & VLE", q:"Raoult's law states that, for an ideal solution, a component's partial pressure equals…",
+    opts:["Its pure vapor pressure","Its liquid mole fraction times its pure vapor pressure","The total pressure","Its activity coefficient"], a:1,
+    exp:"pᵢ = xᵢ·Pᵢsat — the starting point of vapor-liquid equilibrium and distillation design; real mixtures add activity coefficients." },
+  { id:"cth2", cat:"Thermodynamics & VLE", q:"An azeotrope is a mixture that…",
+    opts:["Never boils","Boils at constant composition, so simple distillation cannot separate it further","Is always toxic","Contains only one component"], a:1,
+    exp:"At the azeotropic point vapor and liquid have identical composition (e.g., ethanol-water at ~95.6%). Breaking it needs pressure-swing, extractive, or azeotropic distillation." },
+  { id:"cth3", cat:"Thermodynamics & VLE", q:"The equilibrium constant K is related to the standard Gibbs energy change by…",
+    opts:["ΔG° = −RT ln K","ΔG° = RT·K","K = ΔH°/T","K = −ΔS°/R"], a:0,
+    exp:"A large negative ΔG° means K ≫ 1 — products strongly favored at equilibrium. Thermodynamics sets this ceiling regardless of catalyst." },
+  { id:"cth4", cat:"Thermodynamics & VLE", q:"For an exothermic reversible reaction, raising the temperature…",
+    opts:["Increases the equilibrium conversion","Decreases the equilibrium constant, shifting equilibrium toward reactants","Has no effect on equilibrium","Stops the reaction"], a:1,
+    exp:"Le Chatelier / van 't Hoff: heat is a 'product' of exothermic reactions, so adding heat pushes the equilibrium backward — the classic rate-vs-equilibrium trade-off." },
+  { id:"cth5", cat:"Thermodynamics & VLE", q:"Le Chatelier's principle says a system at equilibrium responds to a disturbance by…",
+    opts:["Amplifying it","Shifting in the direction that partially counteracts it","Ignoring it","Releasing heat always"], a:1,
+    exp:"Raise the pressure and equilibrium shifts toward fewer gas moles; add a reactant and it shifts toward products — the qualitative guide to conditions selection." },
+  { id:"cth6", cat:"Thermodynamics & VLE", q:"Fugacity is best described as…",
+    opts:["A measure of toxicity","An 'effective pressure' that corrects for non-ideal gas behavior in equilibrium calculations","The boiling temperature","A unit of viscosity"], a:1,
+    exp:"For an ideal gas fugacity equals pressure; for real gases the fugacity coefficient captures the deviation, keeping equilibrium equations in the same form." },
+
+  { id:"ctp1", cat:"Transport Phenomena", q:"Fick's law states that diffusive mass flux is proportional to…",
+    opts:["The temperature","The negative concentration gradient","The pressure","The fluid velocity"], a:1,
+    exp:"J = −D·dc/dx. It's the mass-transfer analog of Fourier's law (heat) and Newton's law of viscosity (momentum) — the three transport pillars." },
+  { id:"ctp2", cat:"Transport Phenomena", q:"The deep analogy between momentum, heat, and mass transfer is that in each case flux is driven by…",
+    opts:["Gravity","A gradient (of velocity, temperature, or concentration)","Pressure only","Electric charge"], a:1,
+    exp:"Newton, Fourier, and Fick have identical mathematical form — which is why correlations transfer between the three (Reynolds/Chilton-Colburn analogies)." },
+  { id:"ctp3", cat:"Transport Phenomena", q:"A Newtonian fluid is one whose…",
+    opts:["Viscosity is independent of shear rate","Viscosity increases with shear","Density is constant","Flow is always laminar"], a:0,
+    exp:"Water and air are Newtonian. Ketchup and polymer melts are shear-thinning; cornstarch slurry is shear-thickening — their 'viscosity' depends on how fast you shear them." },
+  { id:"ctp4", cat:"Transport Phenomena", q:"For turbulent flow in a pipe, pressure drop scales roughly with…",
+    opts:["Velocity","Velocity squared","The square root of velocity","1/velocity"], a:1,
+    exp:"ΔP ≈ f·(L/D)·ρV²/2 (Darcy-Weisbach). Doubling the flow roughly quadruples the pressure drop — pumping cost rises fast with throughput." },
+  { id:"ctp5", cat:"Transport Phenomena", q:"NPSH (Net Positive Suction Head) requirements exist to prevent…",
+    opts:["Motor overload","Cavitation in the pump","Pipe corrosion","Flow measurement errors"], a:1,
+    exp:"If pressure at the impeller eye falls below the liquid's vapor pressure, vapor bubbles form and collapse — available NPSH must exceed the pump's required NPSH." },
+  { id:"ctp6", cat:"Transport Phenomena", q:"Most of the resistance to heat or mass transfer between a fluid and a surface is located in…",
+    opts:["The bulk fluid","The thin boundary layer/film next to the interface","The pipe wall","The pump"], a:1,
+    exp:"The film concept underlies transfer coefficients: turbulence mixes the bulk well, but transport across the near-wall layer is slow — increasing velocity thins it." },
+
+  { id:"cre1", cat:"Reaction Engineering", q:"The Arrhenius equation describes how reaction rate constants…",
+    opts:["Decrease with temperature","Increase exponentially with temperature","Are independent of temperature","Depend on pressure only"], a:1,
+    exp:"k = A·e^(−Ea/RT): a rule of thumb is rate doubling every ~10 °C. The activation energy Ea sets the temperature sensitivity." },
+  { id:"cre2", cat:"Reaction Engineering", q:"A catalyst increases the reaction rate by…",
+    opts:["Shifting the equilibrium toward products","Providing a lower-activation-energy pathway, without being consumed","Raising the temperature","Increasing reactant concentration"], a:1,
+    exp:"Catalysts accelerate BOTH forward and reverse reactions — equilibrium composition is untouched; you just reach it faster." },
+  { id:"cre3", cat:"Reaction Engineering", q:"For positive-order kinetics, which reactor needs less volume for the same conversion?",
+    opts:["CSTR","PFR (plug flow)","They are always equal","Neither can reach it"], a:1,
+    exp:"A PFR keeps concentration (and thus rate) high along its length; a CSTR operates entirely at the low outlet concentration — so the CSTR needs more volume." },
+  { id:"cre4", cat:"Reaction Engineering", q:"The residence time τ of a continuous reactor equals…",
+    opts:["V/Q — reactor volume over volumetric flow rate","Q/V","V·Q","The reaction half-life"], a:0,
+    exp:"τ is the average time material spends in the vessel — the key sizing variable linking required reaction time to reactor volume." },
+  { id:"cre5", cat:"Reaction Engineering", q:"For a first-order reaction, the half-life is…",
+    opts:["Proportional to initial concentration","Independent of initial concentration","Inversely proportional to concentration squared","Always one hour"], a:1,
+    exp:"t½ = ln2/k for first order — a fingerprint used to identify reaction order from experimental data." },
+  { id:"cre6", cat:"Reaction Engineering", q:"Selectivity in a reacting system measures…",
+    opts:["Reactor cost","How much desired product forms relative to undesired by-products","The purity of the feed","Catalyst hardness"], a:1,
+    exp:"When parallel or series reactions compete, conditions (temperature, concentration, catalyst) are chosen to maximize selectivity — often more valuable than conversion." },
+
+  { id:"cse1", cat:"Separations", q:"Distillation separates components based on differences in…",
+    opts:["Density","Volatility (boiling behavior)","Color","Molecular charge"], a:1,
+    exp:"The more volatile component enriches the vapor with each equilibrium stage. Relative volatility α close to 1 means many stages — or a different method." },
+  { id:"cse2", cat:"Separations", q:"Increasing the reflux ratio in a distillation column…",
+    opts:["Reduces product purity","Improves separation (fewer stages needed) but raises energy consumption","Has no effect","Lowers the pressure"], a:1,
+    exp:"More liquid returned to the column means more contacting — sharper separation — but every unit of reflux is vapor that must be re-boiled and re-condensed." },
+  { id:"cse3", cat:"Separations", q:"Gas absorption is the transfer of a solute from…",
+    opts:["A gas stream into a liquid solvent","A solid into a gas","One liquid to another","A liquid into a membrane"], a:0,
+    exp:"Example: scrubbing CO₂ out of flue gas with amine solution. Stripping (desorption) is the reverse, regenerating the solvent." },
+  { id:"cse4", cat:"Separations", q:"Liquid-liquid extraction is preferred over distillation when…",
+    opts:["The mixture is easy to boil","Components are heat-sensitive or form azeotropes / have close boiling points","Energy is free","The feed is a gas"], a:1,
+    exp:"Extraction exploits solubility differences instead of volatility — invaluable for pharmaceuticals, azeotropic systems, and dilute solutes." },
+  { id:"cse5", cat:"Separations", q:"The McCabe-Thiele method is a graphical tool for…",
+    opts:["Sizing pumps","Stepping off equilibrium stages in binary distillation","Designing reactors","Estimating viscosity"], a:1,
+    exp:"Operating lines plus the equilibrium curve let you count ideal stages and locate the feed stage — still the best way to build intuition for columns." },
+  { id:"cse6", cat:"Separations", q:"The driving force in membrane separations such as reverse osmosis is…",
+    opts:["Gravity","A pressure difference exceeding the osmotic pressure","Magnetism","Sound waves"], a:1,
+    exp:"Applied pressure pushes water through the membrane against its natural osmotic direction, leaving salts behind — seawater needs ~50–80 bar." },
+
+  { id:"cpc1", cat:"Process Control", q:"The difference between feedback and feedforward control is that feedforward…",
+    opts:["Uses no sensors","Measures the disturbance itself and acts before the output is affected","Is always more accurate alone","Only works manually"], a:1,
+    exp:"Feedback waits for an error to appear; feedforward preempts measured disturbances. In practice they're combined — feedback cleans up what feedforward misses." },
+  { id:"cpc2", cat:"Process Control", q:"Proportional-only control of a process typically leaves…",
+    opts:["Perfect tracking","A steady-state offset from the setpoint","Instability always","Zero error"], a:1,
+    exp:"P output is proportional to error — at zero error it outputs nothing, so a sustained load needs sustained error. Integral action removes the offset." },
+  { id:"cpc3", cat:"Process Control", q:"Dead time (transport delay) in a process makes control harder because…",
+    opts:["Sensors break","The controller acts on old information — corrections arrive late and can destabilize the loop","Valves wear out","It increases gain"], a:1,
+    exp:"Long pipes and analyzers introduce delay; the loop must be detuned (or use a Smith predictor) to stay stable — dead time is the control engineer's enemy #1." },
+  { id:"cpc4", cat:"Process Control", q:"A control valve's failure position (fail-open vs fail-closed) is chosen based on…",
+    opts:["Cost of the valve","What is safest for the process if air/signal is lost","The pipe diameter","Aesthetics"], a:1,
+    exp:"Cooling water valves usually fail open (keep cooling); fuel valves fail closed (stop firing). Safety, not convenience, dictates the spring action." },
+  { id:"cpc5", cat:"Process Control", q:"In cascade control, the inner (secondary) loop exists to…",
+    opts:["Replace the operator","Reject fast local disturbances before they upset the primary variable","Slow the process down","Save one sensor"], a:1,
+    exp:"Example: a temperature controller sets the setpoint of a fast flow loop — steam pressure swings are corrected by the flow loop before the temperature ever feels them." },
+  { id:"cpc6", cat:"Process Control", q:"An orifice plate measures flow by…",
+    opts:["Counting molecules","Relating the pressure drop across a restriction to flow rate","Weighing the pipe","Optical scanning"], a:1,
+    exp:"Flow ∝ √ΔP across the orifice — cheap and robust, at the price of some permanent pressure loss and a square-root signal." },
+
+  { id:"cps1", cat:"Process Safety", q:"A gas-air mixture is flammable only when its concentration is…",
+    opts:["Above the UFL","Between the lower (LFL) and upper (UFL) flammability limits","Below the LFL","At exactly 50%"], a:1,
+    exp:"Too lean won't ignite, too rich lacks oxygen. Safety practice keeps mixtures well outside the flammable band — or inert (nitrogen blanketing)." },
+  { id:"cps2", cat:"Process Safety", q:"A HAZOP study is…",
+    opts:["A financial audit","A systematic review using guide words (No, More, Less, Reverse…) to find process hazards and operability problems","An emissions test","Equipment cleaning procedure"], a:1,
+    exp:"A team walks every line and vessel asking 'what if flow is NO / MORE / LESS…' — the standard method for finding hazards before they find you." },
+  { id:"cps3", cat:"Process Safety", q:"The purpose of a pressure relief valve on a vessel is to…",
+    opts:["Control the process pressure daily","Automatically vent excess pressure to prevent catastrophic rupture","Measure pressure","Increase throughput"], a:1,
+    exp:"It's the last line of defense — sized for worst-case scenarios (fire, blocked outlet, runaway) and never to be isolated from the equipment it protects." },
+  { id:"cps4", cat:"Process Safety", q:"'Inherently safer design' prioritizes…",
+    opts:["More alarms","Eliminating or minimizing the hazard itself (less inventory, milder conditions, safer chemicals)","Thicker safety manuals","Faster evacuation routes"], a:1,
+    exp:"Hierarchy: minimize, substitute, moderate, simplify — a hazard that doesn't exist can't cause an accident. Add-on protections come after." },
+  { id:"cps5", cat:"Process Safety", q:"A runaway reaction occurs when…",
+    opts:["The reactor is too cold","Heat generation exceeds heat removal, so temperature and rate escalate each other","The catalyst is too selective","Pressure is too low"], a:1,
+    exp:"Rate rises exponentially with temperature but cooling rises only linearly — past a critical point the loop is unstoppable (Seveso, Bhopal, T2 Laboratories)." },
+  { id:"cps6", cat:"Process Safety", q:"A Safety Data Sheet (SDS) provides…",
+    opts:["Plant profit figures","A chemical's hazards, handling, exposure limits, and emergency measures","Equipment prices","Staff schedules"], a:1,
+    exp:"The standardized 16-section document behind every chemical on site — the first reference for storage compatibility, PPE, and spill response." },
+
+  { id:"cuo1", cat:"Unit Operations", q:"Countercurrent heat exchangers outperform cocurrent ones because…",
+    opts:["They are smaller by law","The temperature difference is maintained along the whole length, giving a higher mean driving force","They need no pumps","They only work with steam"], a:1,
+    exp:"Countercurrent flow can even heat the cold stream above the hot stream's outlet temperature — impossible in cocurrent arrangement." },
+  { id:"cuo2", cat:"Unit Operations", q:"An evaporator's purpose is to…",
+    opts:["Cool a gas","Concentrate a solution by boiling off solvent","Filter solids","Mix two liquids"], a:1,
+    exp:"Multiple-effect evaporators reuse the vapor from one effect to heat the next — cutting steam consumption dramatically (sugar, pulp, desalination)." },
+  { id:"cuo3", cat:"Unit Operations", q:"Crystallization from solution is driven by…",
+    opts:["High temperature always","Supersaturation — dissolved solute exceeding its equilibrium solubility","Vacuum only","Agitation alone"], a:1,
+    exp:"Cooling or evaporating creates supersaturation; controlling it governs crystal size and purity — nucleation vs growth is the core trade-off." },
+  { id:"cuo4", cat:"Unit Operations", q:"In the falling-rate period of drying, the rate is limited by…",
+    opts:["Air velocity","Moisture diffusion from inside the solid to its surface","The heater power","Humidity of the exhaust"], a:1,
+    exp:"Early drying evaporates surface water (constant rate, limited by external conditions); later, internal moisture movement controls — and air-side improvements stop helping." },
+  { id:"cuo5", cat:"Unit Operations", q:"In a fluidized bed, the gas velocity is set so that…",
+    opts:["Particles are blown out of the vessel","Drag balances particle weight, suspending the solids like a boiling liquid","Particles never move","The bed is under vacuum"], a:1,
+    exp:"Fluidization gives outstanding gas-solid contact, mixing, and temperature uniformity — the heart of FCC crackers and fluid-bed dryers/combustors." },
+  { id:"cuo6", cat:"Unit Operations", q:"The driving force in cake filtration is…",
+    opts:["Chemical affinity","The pressure difference across the filter medium and cake","Magnetic force","Temperature gradient"], a:1,
+    exp:"As cake builds, resistance grows and flow falls at constant ΔP — which is why filters cycle through filtration, washing, and cake discharge." },
+],
+
+/* ------------------- INDUSTRIAL (8 × 6) ------------------- */
+industrial: [
+  { id:"ior1", cat:"Operations Research", q:"Linear programming finds the optimum of…",
+    opts:["Any nonlinear function","A linear objective subject to linear constraints","Integer-only problems","Random processes"], a:1,
+    exp:"Maximize profit or minimize cost where everything scales linearly — product mix, blending, and scheduling are classic applications." },
+  { id:"ior2", cat:"Operations Research", q:"If a linear program has an optimal solution, it occurs…",
+    opts:["At the center of the feasible region","At a vertex (corner point) of the feasible region","Outside the constraints","Only at the origin"], a:1,
+    exp:"A linear objective improves steadily in one direction until it hits the feasible region's boundary — the simplex method exploits this by walking corner to corner." },
+  { id:"ior3", cat:"Operations Research", q:"In queueing theory, as server utilization ρ = λ/μ approaches 1…",
+    opts:["Waiting times explode nonlinearly","Waiting times drop to zero","The queue disappears","Service speeds up"], a:0,
+    exp:"Average wait grows roughly as ρ/(1−ρ): at 50% utilization queues are short, at 95% they're enormous. Some slack capacity is the price of responsiveness." },
+  { id:"ior4", cat:"Operations Research", q:"Integer programming is required instead of ordinary LP when…",
+    opts:["Numbers are large","Decisions are discrete — open/don't open a facility, whole units only","The objective is linear","Constraints are equalities"], a:1,
+    exp:"You can't build 2.7 warehouses. Integrality makes problems much harder (branch & bound) — fractional LP answers can't just be rounded safely." },
+  { id:"ior5", cat:"Operations Research", q:"The assignment and transportation problems are special cases of…",
+    opts:["Nonlinear programming","Linear programming with network structure, solvable very efficiently","Game theory","Simulation"], a:1,
+    exp:"Their network structure guarantees integer optimal solutions from LP alone — matching workers to jobs or shipping plants to markets at minimum cost." },
+  { id:"ior6", cat:"Operations Research", q:"'Sensitivity analysis' after solving an optimization model tells you…",
+    opts:["Whether the model was solved fast","How the optimal solution changes as input data (prices, capacities) vary","The model's file size","Who built the model"], a:1,
+    exp:"Data is never exact — shadow prices and allowable ranges reveal which constraints matter and how robust the recommendation is." },
+
+  { id:"ipp1", cat:"Production Planning", q:"The throughput of a production line is determined by…",
+    opts:["The fastest workstation","Its bottleneck — the slowest resource","The average of all stations","The number of workers only"], a:1,
+    exp:"Theory of Constraints: an hour lost at the bottleneck is an hour lost for the whole system, while improving non-bottlenecks changes nothing." },
+  { id:"ipp2", cat:"Production Planning", q:"Takt time equals…",
+    opts:["Available production time ÷ customer demand","Demand ÷ time","Cycle time × stations","Setup time + run time"], a:0,
+    exp:"If customers need 240 units in a 480-minute shift, takt = 2 min/unit — the drumbeat every process step must match to avoid over- or under-production." },
+  { id:"ipp3", cat:"Production Planning", q:"Little's law relates…",
+    opts:["Cost to quality","Work-in-process = throughput × lead time (WIP = TH × LT)","Capacity to headcount","Demand to price"], a:1,
+    exp:"Universally true for stable systems: cut WIP in half at the same throughput and lead time halves too — the mathematical case for lean flow." },
+  { id:"ipp4", cat:"Production Planning", q:"MRP (Material Requirements Planning) computes…",
+    opts:["Employee wages","Time-phased material needs by exploding the master schedule through the bill of materials","Machine maintenance dates","Product prices"], a:1,
+    exp:"From 'ship 100 bikes in week 8', MRP nets inventory and offsets lead times to schedule when to order tubes, wheels, and bolts." },
+  { id:"ipp5", cat:"Production Planning", q:"Assembly line balancing aims to…",
+    opts:["Make every product identical","Distribute tasks across stations so each stays busy within takt time, minimizing idle time","Increase inventory","Add more stations always"], a:1,
+    exp:"An unbalanced line starves some stations and overloads others; balancing raises efficiency without new equipment." },
+  { id:"ipp6", cat:"Production Planning", q:"Make-to-order differs from make-to-stock in that production starts…",
+    opts:["Before any demand exists","Only after a customer order arrives, trading longer lead time for no finished-goods inventory","Only at night","With larger batches"], a:1,
+    exp:"MTS bets on forecasts (fast delivery, inventory risk); MTO eliminates finished-goods risk but customers must wait — the choice hinges on demand predictability and customization." },
+
+  { id:"iqs1", cat:"Quality & Six Sigma", q:"The purpose of a control chart is to…",
+    opts:["Track employee attendance","Distinguish special-cause variation from normal common-cause variation","Set sales targets","Replace inspection entirely"], a:1,
+    exp:"Points beyond ±3σ limits (or unusual patterns) signal something changed and is worth investigating; reacting to normal noise makes processes worse (tampering)." },
+  { id:"iqs2", cat:"Quality & Six Sigma", q:"Process capability index Cpk measures…",
+    opts:["Machine speed","How well the process spread AND centering fit within specification limits","Operator skill","Material cost"], a:1,
+    exp:"Cpk < 1 means defects are inevitable; 1.33 is a common minimum. Unlike Cp, Cpk punishes an off-center process." },
+  { id:"iqs3", cat:"Quality & Six Sigma", q:"DMAIC stands for…",
+    opts:["Design, Make, Assemble, Inspect, Check","Define, Measure, Analyze, Improve, Control","Demand, Model, Approve, Implement, Close","Detect, Monitor, Alert, Isolate, Correct"], a:1,
+    exp:"Six Sigma's improvement roadmap: nail down the problem and baseline before analyzing causes, and lock in gains with controls at the end." },
+  { id:"iqs4", cat:"Quality & Six Sigma", q:"The Pareto principle applied to quality says…",
+    opts:["All defects are equally important","Roughly 80% of problems come from about 20% of causes — attack the vital few","Defects are random","Quality costs nothing"], a:1,
+    exp:"A Pareto chart ranks defect causes by frequency or cost; fixing the top two or three bars usually eliminates most of the pain." },
+  { id:"iqs5", cat:"Quality & Six Sigma", q:"In acceptance sampling, the 'producer's risk' is the probability of…",
+    opts:["Accepting a bad lot","Rejecting a lot that actually meets quality standards (Type I error)","Losing money on shipping","Machine breakdown"], a:1,
+    exp:"Consumer's risk is the mirror image — accepting a bad lot (Type II). Sampling plans balance the two against inspection cost." },
+  { id:"iqs6", cat:"Quality & Six Sigma", q:"A fishbone (Ishikawa) diagram is used to…",
+    opts:["Schedule production","Organize potential causes of a problem into categories (man, machine, method, material…)","Design products","Calculate capability"], a:1,
+    exp:"It structures a brainstorm so no cause family is overlooked — a hypothesis map to verify with data, not a conclusion by itself." },
+
+  { id:"iln1", cat:"Lean Manufacturing", q:"Among the classic seven wastes, which is usually considered the worst?",
+    opts:["Waiting","Overproduction — making more or earlier than needed","Motion","Transportation"], a:1,
+    exp:"Overproduction creates and hides every other waste: inventory, handling, defects discovered late, and cash tied up in unsold goods." },
+  { id:"iln2", cat:"Lean Manufacturing", q:"A kanban is…",
+    opts:["A quality certificate","A pull signal authorizing production or replenishment only when downstream consumes","A safety poster","A machine part"], a:1,
+    exp:"Nothing is made until a kanban says a customer (internal or external) actually used something — capping WIP and synchronizing flow to real demand." },
+  { id:"iln3", cat:"Lean Manufacturing", q:"The 5S methodology is about…",
+    opts:["Five suppliers per part","Workplace organization: Sort, Set in order, Shine, Standardize, Sustain","Five-shift scheduling","Safety incidents only"], a:1,
+    exp:"A clean, organized workplace exposes abnormalities instantly — 5S is the foundation that makes flow and quality problems visible." },
+  { id:"iln4", cat:"Lean Manufacturing", q:"SMED (Single-Minute Exchange of Die) targets…",
+    opts:["Faster machining","Radically shorter changeover times, enabling small batches","Cheaper tooling","More operators"], a:1,
+    exp:"Converting internal setup steps (machine stopped) to external ones (done while running) cuts changeovers from hours to minutes — the enabler of one-piece flow." },
+  { id:"iln5", cat:"Lean Manufacturing", q:"A poka-yoke is…",
+    opts:["A Japanese greeting","A mistake-proofing device that makes errors impossible or immediately obvious","A type of kanban","An inventory count"], a:1,
+    exp:"Asymmetric connectors, fixtures that reject wrong parts, sensors that stop the line — designing errors out beats inspecting them out." },
+  { id:"iln6", cat:"Lean Manufacturing", q:"Value stream mapping documents…",
+    opts:["Only machine layouts","Every step (value-adding or not) and information flow from raw material to customer, exposing waste","Employee salaries","Product features"], a:1,
+    exp:"Typical revelation: minutes of actual processing inside weeks of lead time. The future-state map then becomes the improvement plan." },
+
+  { id:"ier1", cat:"Ergonomics & Work Design", q:"The central principle of ergonomics is to…",
+    opts:["Train workers harder","Fit the task and workplace to the human, not the human to the task","Automate everything","Reduce breaks"], a:1,
+    exp:"Design around human capabilities and limits — strength, reach, vision, cognition — and injuries fall while productivity rises." },
+  { id:"ier2", cat:"Ergonomics & Work Design", q:"The NIOSH lifting equation computes…",
+    opts:["Maximum crane load","A recommended weight limit for manual lifting based on posture, frequency, and distance","Forklift capacity","Conveyor speed"], a:1,
+    exp:"Horizontal distance, vertical origin, twisting, frequency, and grip each multiply down the safe limit — quantifying back-injury risk of a lifting job." },
+  { id:"ier3", cat:"Ergonomics & Work Design", q:"Work-related musculoskeletal disorders are driven mainly by…",
+    opts:["Cold weather","The combination of repetition, force, awkward posture, and insufficient recovery","Poor eyesight","Loud noise"], a:1,
+    exp:"Any one factor may be tolerable; combined and sustained they exceed tissue recovery capacity — job rotation, fixtures, and workstation redesign are the countermeasures." },
+  { id:"ier4", cat:"Ergonomics & Work Design", q:"Anthropometric design typically accommodates…",
+    opts:["Only the average person","A wide percentile range (e.g., 5th percentile female to 95th percentile male)","The tallest person only","Machines, not people"], a:1,
+    exp:"Designing for the 'average' fits almost no one. Clearances fit the large, reaches fit the small, and adjustability covers the range between." },
+  { id:"ier5", cat:"Ergonomics & Work Design", q:"A time study is conducted to…",
+    opts:["Punish slow workers","Establish a standard time for a task, rated for pace and with allowances added","Set lunch hours","Measure machine speed only"], a:1,
+    exp:"Standard times feed costing, capacity planning, line balancing, and fair performance expectations — observed time is adjusted for rating and fatigue/personal allowances." },
+  { id:"ier6", cat:"Ergonomics & Work Design", q:"The principles of motion economy recommend…",
+    opts:["Maximizing walking","Minimizing unnecessary motions — smooth, symmetric, short movements with materials in easy reach","Working faster regardless of layout","More paperwork"], a:1,
+    exp:"Gilbreth's insight: eliminate, combine, and shorten motions before asking anyone to hurry. The workplace layout does most of the work." },
+
+  { id:"isc1", cat:"Supply Chain & Inventory", q:"The Economic Order Quantity (EOQ) balances…",
+    opts:["Price and quality","Ordering/setup costs against inventory holding costs","Supplier count against demand","Transport modes"], a:1,
+    exp:"Order rarely in big lots → high holding cost; order often in small lots → high ordering cost. EOQ = √(2DS/H) minimizes the total." },
+  { id:"isc2", cat:"Supply Chain & Inventory", q:"Safety stock exists to protect against…",
+    opts:["Theft","Variability in demand and supplier lead time","Inflation","Product obsolescence"], a:1,
+    exp:"It buffers the gap between forecast and reality during replenishment lead time — sized from variability and the target service level, not gut feel." },
+  { id:"isc3", cat:"Supply Chain & Inventory", q:"The bullwhip effect describes how…",
+    opts:["Prices fall downstream","Small demand fluctuations at the customer end amplify into wild swings upstream in the supply chain","Products break in transit","Warehouses expand"], a:1,
+    exp:"Batching, forecast-on-forecast, and shortage gaming each amplify the signal. Sharing point-of-sale data and smoothing orders damp it." },
+  { id:"isc4", cat:"Supply Chain & Inventory", q:"ABC inventory analysis classifies items by…",
+    opts:["Alphabetical order","Annual value — tight control for the few high-value A items, simple rules for many low-value C items","Color","Shelf position"], a:1,
+    exp:"Typically ~20% of SKUs represent ~80% of spend. Management attention is a scarce resource; ABC allocates it where it pays." },
+  { id:"isc5", cat:"Supply Chain & Inventory", q:"The reorder point in a continuous-review system equals…",
+    opts:["Twice the EOQ","Expected demand during lead time plus safety stock","Last year's average stock","The supplier's minimum order"], a:1,
+    exp:"When inventory falls to ROP, a replenishment order is triggered so stock (plus buffer) lasts until the new order arrives." },
+  { id:"isc6", cat:"Supply Chain & Inventory", q:"The main vulnerability of just-in-time (JIT) supply is…",
+    opts:["High inventory cost","Fragility to disruptions — little buffer when a supplier or link fails","Slow production","Excess warehouse space"], a:1,
+    exp:"JIT trades resilience for efficiency. Post-pandemic, many firms blend it with strategic buffers and dual sourcing for critical items." },
+
+  { id:"iec1", cat:"Engineering Economics", q:"The time value of money means…",
+    opts:["Money loses value in banks","A dollar today is worth more than a dollar tomorrow, because it can earn a return","Prices always rise","Cash is better than credit"], a:1,
+    exp:"All engineering-economy math (NPV, IRR, annuities) exists to compare cash flows occurring at different times on a fair basis." },
+  { id:"iec2", cat:"Engineering Economics", q:"A project should be accepted when its Net Present Value (NPV) is…",
+    opts:["Exactly zero","Positive at the required rate of return","Negative but small","Equal to its cost"], a:1,
+    exp:"Positive NPV means the project returns more than the capital's required rate — it creates value after accounting for time and risk." },
+  { id:"iec3", cat:"Engineering Economics", q:"The Internal Rate of Return (IRR) is the discount rate at which…",
+    opts:["Profit is maximized","The project's NPV equals zero","Costs are minimized","Payback is one year"], a:1,
+    exp:"IRR is the project's implied yield: accept if it exceeds the hurdle rate. Beware — unconventional cash flows can produce multiple IRRs." },
+  { id:"iec4", cat:"Engineering Economics", q:"The main weakness of the simple payback period criterion is that it ignores…",
+    opts:["Initial cost","Both the time value of money and all cash flows after payback","Revenue","Taxes"], a:1,
+    exp:"A project paying back in 3 years then earning nothing beats one paying back in 4 then earning for decades — payback alone gets this backwards." },
+  { id:"iec5", cat:"Engineering Economics", q:"The break-even production volume equals…",
+    opts:["Fixed costs ÷ (unit price − unit variable cost)","Total costs ÷ price","Variable costs × volume","Fixed costs × margin"], a:0,
+    exp:"Each unit's contribution margin chips away at fixed costs; break-even is where cumulative contribution covers them exactly." },
+  { id:"iec6", cat:"Engineering Economics", q:"Depreciation in engineering economy represents…",
+    opts:["Cash leaving the company each year","The systematic allocation of an asset's cost over its useful life (a non-cash, tax-relevant expense)","Machine cleaning costs","Interest payments"], a:1,
+    exp:"No cash moves when you record depreciation — but it reduces taxable income, so it shapes after-tax cash flows and equipment-replacement decisions." },
+
+  { id:"ist1", cat:"Statistics & Simulation", q:"For a normal distribution, about 95% of values fall within…",
+    opts:["±1 standard deviation","±2 standard deviations of the mean","±3 standard deviations","±0.5 standard deviations"], a:1,
+    exp:"The 68-95-99.7 rule. It underlies control chart limits (±3σ) and most quality and tolerance calculations." },
+  { id:"ist2", cat:"Statistics & Simulation", q:"The Central Limit Theorem states that…",
+    opts:["All data is normal","The distribution of sample means approaches normal as sample size grows, whatever the population's shape","Large samples are biased","Averages are useless"], a:1,
+    exp:"This is why control charts and confidence intervals work even for non-normal processes — averages of even 4–5 observations behave nearly normally." },
+  { id:"ist3", cat:"Statistics & Simulation", q:"A p-value of 0.03 in a hypothesis test means…",
+    opts:["The null hypothesis has 3% probability of being true","If the null were true, data this extreme would occur only 3% of the time","The effect is large","The experiment failed"], a:1,
+    exp:"A small p-value is evidence against the null — but it says nothing about effect size or practical importance, and it is NOT the probability the null is true." },
+  { id:"ist4", cat:"Statistics & Simulation", q:"Monte Carlo simulation analyzes a system by…",
+    opts:["Solving equations exactly","Sampling random inputs many times and observing the distribution of outcomes","Building physical prototypes","Interviewing experts"], a:1,
+    exp:"When uncertainty and interactions defeat closed-form math (project risk, queue networks, tolerance stacks), thousands of random trials map the outcome distribution." },
+  { id:"ist5", cat:"Statistics & Simulation", q:"In regression, R² = 0.85 means…",
+    opts:["85% of predictions are correct","85% of the response's variance is explained by the model","The slope is 0.85","There are 85 data points"], a:1,
+    exp:"R² measures fit, not causality or prediction accuracy for new data — a high R² from overfitting or a lurking variable can still mislead." },
+  { id:"ist6", cat:"Statistics & Simulation", q:"A 95% confidence interval for a mean should be interpreted as…",
+    opts:["95% of data lies inside it","A procedure that captures the true mean in 95% of repeated samples","The mean moves within it","5% of data is defective"], a:1,
+    exp:"The interval, not the parameter, is random. Wider intervals come from more variability, smaller samples, or higher confidence demands." },
+],
+
+/* ------------------- AEROSPACE (8 × 6) ------------------- */
+aerospace: [
+  { id:"aad1", cat:"Aerodynamics", q:"An airfoil generates lift primarily because…",
+    opts:["Air molecules split and must reunite at the trailing edge","It turns the airflow, creating a pressure difference between upper and lower surfaces","It is lighter than air","Engine thrust pushes it up"], a:1,
+    exp:"Lift is the reaction to deflecting air downward — the 'equal transit time' story is a myth. Circulation and pressure distribution are the rigorous description." },
+  { id:"aad2", cat:"Aerodynamics", q:"A wing stalls when…",
+    opts:["The engine quits","The critical angle of attack is exceeded and flow separates from the upper surface","Speed is too high","Flaps are extended"], a:1,
+    exp:"Stall is about angle of attack, not speed — a wing can stall at any speed. Beyond the critical angle, separated flow destroys lift regardless of how fast you fly." },
+  { id:"aad3", cat:"Aerodynamics", q:"Induced drag (drag due to lift) is reduced by…",
+    opts:["A shorter, stubbier wing","A higher aspect ratio (longer, slender wing) and devices like winglets","Flying faster than sound","More engine power"], a:1,
+    exp:"Wingtip vortices are the culprit; spreading lift across a longer span weakens them — why gliders have such long wings." },
+  { id:"aad4", cat:"Aerodynamics", q:"The Mach number is…",
+    opts:["Engine RPM","The ratio of flight speed to the local speed of sound","Altitude in kilometers","A measure of turbulence"], a:1,
+    exp:"Compressibility effects grow with Mach: transonic shock waves and drag rise appear near M≈0.8 — reshaping aircraft design above that regime." },
+  { id:"aad5", cat:"Aerodynamics", q:"Compared with a laminar boundary layer, a turbulent one…",
+    opts:["Has less skin friction and separates sooner","Has more skin friction but resists flow separation better","Is always thinner","Only exists at low speed"], a:1,
+    exp:"Turbulent mixing energizes the near-wall flow — golf-ball dimples and vortex generators deliberately trip turbulence to delay separation." },
+  { id:"aad6", cat:"Aerodynamics", q:"Shock waves on a transonic wing cause…",
+    opts:["Lower drag","A sharp drag rise and possible shock-induced separation (buffet)","Extra lift with no penalty","Engine failure"], a:1,
+    exp:"Local supersonic pockets end in shocks that thicken the boundary layer and add wave drag — swept wings and supercritical airfoils tame this." },
+
+  { id:"afm1", cat:"Flight Mechanics", q:"In steady, level, unaccelerated flight…",
+    opts:["Lift exceeds weight","Lift = weight and thrust = drag","Thrust exceeds lift","All forces are zero"], a:1,
+    exp:"The four forces balance exactly — any imbalance produces acceleration (climb, descent, speed change)." },
+  { id:"afm2", cat:"Flight Mechanics", q:"An aircraft glides farthest at the speed corresponding to…",
+    opts:["Maximum lift","Maximum lift-to-drag ratio (L/D max)","Minimum speed","Maximum drag"], a:1,
+    exp:"Glide ratio equals L/D: at 18:1, each kilometer of altitude buys 18 km of distance — a key number in engine-out planning." },
+  { id:"afm3", cat:"Flight Mechanics", q:"In a level 60° banked turn, the load factor is…",
+    opts:["1 g","2 g — n = 1/cos(bank angle)","0.5 g","6 g"], a:1,
+    exp:"Lift must support weight AND provide turning force: n = 1/cos60° = 2. Stall speed also rises with √n — 41% higher in that turn." },
+  { id:"afm4", cat:"Flight Mechanics", q:"According to the Breguet range equation, range improves with…",
+    opts:["Heavier structure","Higher L/D, lower specific fuel consumption, and higher fuel fraction","More drag","Lower altitude always"], a:1,
+    exp:"Range = (V·L/D)/SFC × ln(W_initial/W_final) — aerodynamic efficiency, engine efficiency, and fuel fraction are the three levers of long-haul design." },
+  { id:"afm5", cat:"Flight Mechanics", q:"The V-n diagram defines…",
+    opts:["Engine settings","The structural flight envelope — allowable load factors versus airspeed","Navigation waypoints","Fuel burn rates"], a:1,
+    exp:"Corner speed, limit loads, and gust lines all live on it; flying outside the envelope risks stall on one side and structural damage on the other." },
+  { id:"afm6", cat:"Flight Mechanics", q:"Indicated airspeed differs from true airspeed because…",
+    opts:["Instruments are always broken","Air density decreases with altitude, so the pitot senses less dynamic pressure for the same true speed","Wind changes it","Temperature has no effect"], a:1,
+    exp:"At altitude, TAS exceeds IAS substantially (~2% per 1000 ft). Aerodynamics follow IAS; navigation follows TAS and wind." },
+
+  { id:"apr1", cat:"Propulsion", q:"A jet engine produces thrust by…",
+    opts:["Pushing against the air behind it","Accelerating a mass of air rearward — thrust is the reaction (Newton's third law)","Sucking itself forward","Heating the wings"], a:1,
+    exp:"F = ṁ·Δv. It works in any medium that can be accelerated — rockets prove no 'air to push against' is needed at all." },
+  { id:"apr2", cat:"Propulsion", q:"High-bypass turbofans dominate airliners because…",
+    opts:["They are louder","Accelerating a large air mass slightly is more propulsively efficient than a small mass greatly","They work in space","They have no moving parts"], a:1,
+    exp:"Propulsive efficiency rises as exhaust velocity approaches flight speed — the big fan moves lots of air gently, cutting fuel burn and noise." },
+  { id:"apr3", cat:"Propulsion", q:"Specific impulse (Isp) measures…",
+    opts:["Engine weight","How much thrust is produced per unit of propellant consumed — propulsion efficiency","Maximum speed","Combustion temperature"], a:1,
+    exp:"Isp in seconds: chemical rockets ~300–450 s, ion thrusters thousands. Higher Isp means less propellant for the same total impulse." },
+  { id:"apr4", cat:"Propulsion", q:"The fundamental difference between a rocket and a jet engine is that a rocket…",
+    opts:["Is always smaller","Carries its own oxidizer, so it works in vacuum","Uses no fuel","Cannot be throttled"], a:1,
+    exp:"Jets breathe atmospheric oxygen; rockets bring both fuel and oxidizer — the price is enormous propellant mass (the rocket equation's tyranny)." },
+  { id:"apr5", cat:"Propulsion", q:"Gas turbine engines operate on which thermodynamic cycle?",
+    opts:["Otto cycle","Brayton cycle — compress, add heat at ~constant pressure, expand","Rankine cycle","Carnot cycle"], a:1,
+    exp:"Compressor → combustor → turbine: the turbine extracts just enough work to drive the compressor, and the rest becomes thrust or shaft power." },
+  { id:"apr6", cat:"Propulsion", q:"An afterburner increases thrust by…",
+    opts:["Spinning the fan faster","Burning extra fuel in the exhaust stream — large thrust gain at terrible fuel efficiency","Compressing more air","Cooling the exhaust"], a:1,
+    exp:"The oxygen-rich exhaust supports a second combustion, boosting thrust ~50% while multiplying fuel flow — used briefly for takeoff, combat, or supersonic dash." },
+
+  { id:"ast1", cat:"Structures & Materials", q:"A semi-monocoque fuselage carries loads through…",
+    opts:["An internal truss only","The skin working together with frames and stringers","Solid metal walls","The passenger floor"], a:1,
+    exp:"The stressed skin bears shear and pressurization while stringers and frames stabilize it against buckling — maximum strength for minimum weight." },
+  { id:"ast2", cat:"Structures & Materials", q:"Why is fatigue a dominant concern for airliner fuselages?",
+    opts:["Rain erosion","Each flight's pressurization is a stress cycle, and cracks grow with cycles (the Comet lesson)","Passengers moving around","Paint weight"], a:1,
+    exp:"The De Havilland Comet crashes taught the industry: tens of thousands of pressurization cycles demand damage-tolerant design and scheduled inspection." },
+  { id:"ast3", cat:"Structures & Materials", q:"Composites are attractive in airframes mainly because they offer…",
+    opts:["Lower cost always","Excellent strength-to-weight and stiffness that can be tailored to load directions","Immunity to all damage","Easier repairs"], a:1,
+    exp:"Fibers are laid along load paths — the 787 and A350 are ~50% composite. Trade-offs: impact damage can hide beneath a visually perfect surface." },
+  { id:"ast4", cat:"Structures & Materials", q:"The typical ultimate safety factor in aircraft structural design is about…",
+    opts:["1.5 — much lower than ground structures, justified by rigorous analysis and testing","5","10","1.01"], a:0,
+    exp:"Weight is life in aviation: heavy margins are replaced by precise load knowledge, full-scale testing, and mandatory inspection programs." },
+  { id:"ast5", cat:"Structures & Materials", q:"Flutter is…",
+    opts:["Engine vibration","A self-excited aeroelastic instability where aerodynamic forces couple with structural vibration modes","Loose rivets","Turbulence response"], a:1,
+    exp:"Above the flutter speed, oscillations extract energy from the airstream and grow until failure — flight envelopes are cleared by analysis and flutter testing." },
+  { id:"ast6", cat:"Structures & Materials", q:"Wing spars are the members that primarily carry…",
+    opts:["Cabin pressure","The wing's bending loads from lift","Only fuel weight","Radio antennas"], a:1,
+    exp:"Lift distributed along the span creates enormous root bending moments; the spar caps take the tension/compression while the web carries shear." },
+
+  { id:"asc1", cat:"Stability & Control", q:"For static longitudinal stability, the center of gravity must be…",
+    opts:["Behind the neutral point","Ahead of the neutral point","Exactly at the wingtip","On the tail"], a:1,
+    exp:"With CG forward of the neutral point, a pitch disturbance creates a restoring moment. Aft of it, the aircraft diverges — flyable only with computer augmentation." },
+  { id:"asc2", cat:"Stability & Control", q:"The three primary control surfaces and their axes are…",
+    opts:["Flaps-roll, slats-pitch, spoilers-yaw","Ailerons-roll, elevator-pitch, rudder-yaw","Elevator-roll, rudder-pitch, ailerons-yaw","Trim tabs for everything"], a:1,
+    exp:"Roll about the longitudinal axis, pitch about the lateral, yaw about the vertical — the basic grammar of aircraft control." },
+  { id:"asc3", cat:"Stability & Control", q:"Wing dihedral (upward tilt) contributes to…",
+    opts:["Higher top speed","Roll (lateral) stability — a sideslip generates a restoring rolling moment","Better fuel economy","Shorter takeoff"], a:1,
+    exp:"In a sideslip, the into-wind wing sees a higher effective angle of attack and lifts more, leveling the aircraft — visible on most low-wing airliners." },
+  { id:"asc4", cat:"Stability & Control", q:"Adverse yaw is the tendency to…",
+    opts:["Pitch down in turns","Yaw opposite to the roll direction because the rising wing's aileron creates more drag","Roll uncontrollably","Climb in turbulence"], a:1,
+    exp:"The downward-deflected aileron adds induced drag on the rising wing. Coordinated rudder (or differential/Frise ailerons) counters it." },
+  { id:"asc5", cat:"Stability & Control", q:"Fly-by-wire flight controls…",
+    opts:["Use steel cables only","Replace mechanical linkages with computers that interpret pilot inputs — enabling envelope protection and even unstable airframes","Remove the pilot entirely","Only work on gliders"], a:1,
+    exp:"Computers command the actuators, adding stability augmentation and hard limits (stall/overspeed protection); relaxed-stability designs save trim drag." },
+  { id:"asc6", cat:"Stability & Control", q:"The horizontal tail of a conventional aircraft typically produces…",
+    opts:["Upward lift like the wing","A downward (or small) force that balances and stabilizes the pitch axis","No force at all","Most of the aircraft's lift"], a:1,
+    exp:"With CG ahead of the wing's lift, the tail pushes down to trim — a stability tax paid in extra wing lift and induced drag." },
+
+  { id:"aom1", cat:"Orbital Mechanics", q:"Orbital velocity in low Earth orbit is approximately…",
+    opts:["0.8 km/s","7.8 km/s","78 km/s","300 km/s"], a:1,
+    exp:"~28,000 km/h — orbiting is falling around the Earth fast enough to keep missing it. Getting to orbit is about speed far more than altitude." },
+  { id:"aom2", cat:"Orbital Mechanics", q:"A Hohmann transfer is…",
+    opts:["A gravity assist","The classic two-burn, minimum-energy transfer between two circular orbits","An emergency reentry","A launch abort mode"], a:1,
+    exp:"Burn once to enter an ellipse touching both orbits, coast half a revolution, burn again to circularize — the fuel-efficient default for orbit raising." },
+  { id:"aom3", cat:"Orbital Mechanics", q:"Kepler's third law implies that a higher orbit has…",
+    opts:["A shorter period","A longer period — period² scales with semi-major axis³","The same period","No period"], a:1,
+    exp:"ISS at ~400 km takes 93 minutes; the Moon at 384,000 km takes a month. Counterintuitively, higher orbits also mean SLOWER orbital speeds." },
+  { id:"aom4", cat:"Orbital Mechanics", q:"Escape velocity relates to circular orbital velocity at the same radius as…",
+    opts:["Half of it","√2 times it (~11.2 km/s at Earth's surface)","Ten times it","Exactly equal"], a:1,
+    exp:"v_esc = √2 · v_circ: about 41% more speed turns a closed orbit into a hyperbolic departure." },
+  { id:"aom5", cat:"Orbital Mechanics", q:"A geostationary orbit requires…",
+    opts:["Any polar orbit","A ~35,786 km equatorial orbit whose 24-hour period matches Earth's rotation","A very low fast orbit","Constant engine thrust"], a:1,
+    exp:"Matching Earth's spin over the equator makes the satellite hover over one longitude — ideal for communications and weather, costly in launch energy." },
+  { id:"aom6", cat:"Orbital Mechanics", q:"The rocket equation shows that achieving higher Δv requires…",
+    opts:["Linearly more fuel","Exponentially more propellant mass fraction — Δv = Isp·g·ln(m₀/m_f)","Less fuel at higher speeds","Only bigger engines"], a:1,
+    exp:"The logarithm is merciless: each extra km/s multiplies the required mass ratio — why staging exists and why orbit is hard." },
+
+  { id:"asy1", cat:"Spacecraft Systems", q:"In the vacuum of space, a spacecraft can reject waste heat only by…",
+    opts:["Convection","Radiation from dedicated radiator surfaces","Conduction to the vacuum","Opening windows"], a:1,
+    exp:"No air means no convection — thermal design juggles solar absorption, internal dissipation, and radiator area, with MLI blankets insulating the rest." },
+  { id:"asy2", cat:"Spacecraft Systems", q:"Reaction wheels control spacecraft attitude by…",
+    opts:["Firing gas jets","Exchanging angular momentum — spinning a wheel one way rotates the craft the other","Magnetic attraction to Earth only","Moving solar panels"], a:1,
+    exp:"Conservation of angular momentum allows propellant-free pointing; accumulated momentum is periodically dumped via thrusters or magnetorquers." },
+  { id:"asy3", cat:"Spacecraft Systems", q:"Most Earth-orbiting spacecraft are powered by…",
+    opts:["Nuclear reactors","Solar arrays with batteries for eclipse periods","Fuel cells only","Wind turbines"], a:1,
+    exp:"Photovoltaics plus lithium-ion batteries handle the sun/eclipse cycle; nuclear (RTG) power is reserved for deep space where sunlight is too weak." },
+  { id:"asy4", cat:"Spacecraft Systems", q:"Reentry heating is caused mainly by…",
+    opts:["Air friction on the skin","Compression of air in the shock layer ahead of the vehicle","Engine exhaust","Solar radiation"], a:1,
+    exp:"The blunt body rams air into a searing shock layer (thousands of K) — blunt shapes push the shock away from the surface, a counterintuitive 1950s breakthrough." },
+  { id:"asy5", cat:"Spacecraft Systems", q:"Spacecraft rely heavily on redundancy because…",
+    opts:["Regulations require paperwork","In-flight repair is usually impossible, so critical functions need backup paths","It reduces launch mass","Engineers like complexity"], a:1,
+    exp:"Dual/triple-redundant computers, cross-strapped power buses, backup thrusters — reliability engineering substitutes for the repair visit that will never come." },
+  { id:"asy6", cat:"Spacecraft Systems", q:"Materials for spacecraft must be screened for outgassing because…",
+    opts:["Gases smell bad","Released vapors in vacuum can condense on optics and sensors, degrading them","It changes the orbit","It causes rust"], a:1,
+    exp:"Plastics and adhesives release volatiles in vacuum that redeposit on cold surfaces — lenses and detectors foremost. NASA maintains low-outgassing material lists." },
+
+  { id:"aav1", cat:"Avionics & Instruments", q:"The pitot-static system provides which measurements?",
+    opts:["Engine thrust and RPM","Airspeed (dynamic pressure) and altitude (static pressure)","GPS position","Fuel quantity"], a:1,
+    exp:"Pitot pressure minus static gives dynamic pressure → airspeed; static alone gives altitude and vertical speed. Blocked ports have caused fatal accidents." },
+  { id:"aav2", cat:"Avionics & Instruments", q:"An inertial navigation system (INS) determines position by…",
+    opts:["Radio beacons","Integrating accelerometer and gyroscope measurements from a known start — with errors that drift over time","Star sightings only","Ground radar"], a:1,
+    exp:"Fully self-contained and jam-proof, but position error grows with time — modern systems fuse INS with GPS to get the best of both." },
+  { id:"aav3", cat:"Avionics & Instruments", q:"A GPS receiver needs signals from at least how many satellites for a 3D fix?",
+    opts:["1","2","4","12"], a:2,
+    exp:"Three for geometry plus a fourth to solve the receiver's clock error — cheap quartz clocks can't hold nanosecond time." },
+  { id:"aav4", cat:"Avionics & Instruments", q:"An ILS (Instrument Landing System) provides…",
+    opts:["Weather forecasts","Precision lateral (localizer) and vertical (glideslope) guidance to the runway","Collision avoidance","Engine monitoring"], a:1,
+    exp:"Two radio beams define the approach path, letting aircraft land in very low visibility — with autoland at properly equipped runways." },
+  { id:"aav5", cat:"Avionics & Instruments", q:"A Mode C/S transponder replies to radar interrogation with…",
+    opts:["The pilot's voice","Identity and altitude data, enabling ATC tracking and TCAS collision avoidance","Music","Fuel state"], a:1,
+    exp:"Secondary radar relies on these replies; TCAS units interrogate each other directly to coordinate evasive maneuvers without ground help." },
+  { id:"aav6", cat:"Avionics & Instruments", q:"Critical avionics software is certified (e.g., DO-178C) because…",
+    opts:["It makes coding faster","Failure conditions are catastrophic, so development rigor must scale with hazard level","Airlines request pretty interfaces","It reduces documentation"], a:1,
+    exp:"Design Assurance Levels A–E tie verification depth to failure severity — flight-control software gets exhaustive requirements-based testing and coverage analysis." },
+],
+};
+
+/* ============================================================
+   STATE — persisted in localStorage, per-specialty profiles
+   ============================================================ */
+const KEY = "engdaily_v2";
+const DAILY_SIZE = 10;
+
+function defaults() { return { specialty: null, profiles: {} }; }
+let state = load();
+function load() {
+  try {
+    const v2 = JSON.parse(localStorage.getItem(KEY));
+    if (v2) return Object.assign(defaults(), v2);
+    // migrate v1 (pre-specialty) data into the software profile
+    const v1 = JSON.parse(localStorage.getItem("engdaily_v1"));
+    if (v1) {
+      return { specialty: "software", profiles: { software: {
+        answers: v1.answers || {}, days: v1.days || {}, session: v1.session || null } } };
+    }
+  } catch (e) {}
+  return defaults();
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+function prof() {
+  if (!state.profiles[state.specialty])
+    state.profiles[state.specialty] = { answers: {}, days: {}, session: null };
+  return state.profiles[state.specialty];
+}
+function specMeta() { return SPECIALTIES.find(s => s.id === state.specialty); }
+
+/* active bank — swapped when the specialty changes */
+let BANK = [], QBY = {}, CATS = [];
+function applySpecialty(id) {
+  state.specialty = id;
+  save();
+  BANK = BANKS[id];
+  QBY = Object.fromEntries(BANK.map(q => [q.id, q]));
+  CATS = [...new Set(BANK.map(q => q.cat))];
+  quiz = null;
+  const m = specMeta();
+  document.getElementById("specChipLabel").innerHTML = icon(m.icon, 14) + " " + m.name;
+  document.getElementById("specChip").style.display = "";
+  const h = new Date().getHours();
+  document.getElementById("greeting").textContent =
+    (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + ", " + m.short;
+}
+
+function fmtDate(d) {
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function todayKey() { return fmtDate(new Date()); }
+
+/* deterministic RNG seeded by date + specialty */
+function hashStr(s) {
+  let h = 1779033703;
+  for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return h >>> 0;
+}
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffled(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor((rng ? rng() : Math.random()) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* mistakes = questions answered wrong more often than right */
+function mistakeIds() {
+  return Object.entries(prof().answers)
+    .filter(([id, s]) => QBY[id] && s.wrong > s.right)
+    .sort((a, b) => (b[1].wrong - b[1].right) - (a[1].wrong - a[1].right))
+    .map(([id]) => id);
+}
+
+/* daily selection: up to 3 of your worst mistakes + date-seeded fill */
+function dailyIds(dateStr) {
+  const rng = mulberry32(hashStr(dateStr + "|" + state.specialty));
+  const base = shuffled(BANK.map(q => q.id), rng);
+  const due = mistakeIds().slice(0, 3);
+  const fill = base.filter(id => !due.includes(id));
+  return shuffled(due.concat(fill).slice(0, DAILY_SIZE), rng);
+}
+
+function streak() {
+  let s = 0;
+  const d = new Date();
+  if (!prof().days[fmtDate(d)]) d.setDate(d.getDate() - 1); // today not done yet: count from yesterday
+  while (prof().days[fmtDate(d)]) { s++; d.setDate(d.getDate() - 1); }
+  return s;
+}
+
+function totals() {
+  let right = 0, wrong = 0;
+  for (const [id, s] of Object.entries(prof().answers)) {
+    if (QBY[id]) { right += s.right; wrong += s.wrong; }
+  }
+  return { right, wrong, total: right + wrong };
+}
+
+function catStats() {
+  const m = {};
+  for (const c of CATS) m[c] = { right: 0, wrong: 0 };
+  for (const [id, s] of Object.entries(prof().answers)) {
+    const q = QBY[id];
+    if (q) { m[q.cat].right += s.right; m[q.cat].wrong += s.wrong; }
+  }
+  return m;
+}
+
+/* ============================================================
+   SPECIALTY PICKER
+   ============================================================ */
+function openPicker() {
+  const grid = document.getElementById("specGrid");
+  grid.innerHTML = "";
+  for (const s of SPECIALTIES) {
+    const b = document.createElement("button");
+    b.className = "specCard" + (s.id === state.specialty ? " current" : "");
+    b.innerHTML =
+      '<div class="icon">' + icon(s.icon, 30) + '</div>' +
+      '<div class="name">' + s.name + '</div>' +
+      '<div class="desc">' + s.desc + '</div>' +
+      (s.id === state.specialty ? '<span class="badge">✓ Current</span>' : "");
+    b.onclick = () => { applySpecialty(s.id); closePicker(); show("dashboard"); };
+    grid.appendChild(b);
+  }
+  document.getElementById("specOverlay").classList.add("open");
+}
+function closePicker() { document.getElementById("specOverlay").classList.remove("open"); }
+document.getElementById("specOverlay").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget && state.specialty) closePicker(); // backdrop dismiss only after a choice exists
+});
+document.getElementById("specChip").addEventListener("click", openPicker);
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+const views = ["dashboard", "quiz", "mistakes"];
+function show(view) {
+  for (const v of views) {
+    document.getElementById("view-" + v).classList.toggle("show", v === view);
+  }
+  document.querySelectorAll("nav button").forEach(b =>
+    b.classList.toggle("active", b.dataset.view === view));
+  if (view === "dashboard") renderDashboard();
+  if (view === "mistakes") renderMistakes();
+  if (view === "quiz") renderQuizEntry();
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("nav button").forEach(b =>
+  b.addEventListener("click", () => show(b.dataset.view)));
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function renderDashboard() {
+  const now = new Date();
+  document.getElementById("todayLine").textContent =
+    now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+
+  const t = totals();
+  document.getElementById("tileStreak").innerHTML = streak() + '<span class="unit"> day' + (streak() === 1 ? "" : "s") + "</span>";
+  document.getElementById("tileAnswered").textContent = t.total;
+  document.getElementById("tileAccuracy").textContent = t.total ? Math.round(100 * t.right / t.total) + "%" : "–";
+  document.getElementById("tileMistakes").textContent = mistakeIds().length;
+
+  // CTA
+  const done = prof().days[todayKey()];
+  const sess = prof().session;
+  const inProgress = sess && sess.mode === "daily" && sess.date === todayKey();
+  const btn = document.getElementById("ctaBtn");
+  btn.classList.remove("done");
+  if (done) {
+    document.getElementById("ctaTitle").textContent = "Today's quiz — complete ✓";
+    document.getElementById("ctaSub").textContent = "You scored " + done.score + "/" + done.total + ". Come back tomorrow to keep the streak.";
+    btn.textContent = "✓ Done for today";
+    btn.classList.add("done");
+    btn.onclick = null;
+  } else if (inProgress) {
+    document.getElementById("ctaTitle").textContent = "Quiz in progress";
+    document.getElementById("ctaSub").textContent = "Question " + (sess.idx + 1) + " of " + sess.qids.length + " — pick up where you left off.";
+    btn.textContent = "Resume quiz →";
+    btn.onclick = () => { show("quiz"); startDaily(); };
+  } else {
+    document.getElementById("ctaTitle").textContent = "Today's quiz is ready";
+    document.getElementById("ctaSub").textContent = DAILY_SIZE + " " + specMeta().name.toLowerCase() + " questions · fresh mix + your weak spots";
+    btn.textContent = "Start today's quiz →";
+    btn.onclick = () => { show("quiz"); startDaily(); };
+  }
+
+  // category bars — single hue, identity carried by labels
+  const stats = catStats();
+  const box = document.getElementById("catBars");
+  box.innerHTML = "";
+  let weakest = null;
+  for (const c of CATS) {
+    const s = stats[c], n = s.right + s.wrong;
+    const pct = n ? Math.round(100 * s.right / n) : null;
+    if (n >= 3 && (weakest === null || pct < weakest.pct)) weakest = { cat: c, pct };
+    const row = document.createElement("div");
+    row.className = "catrow";
+    row.innerHTML =
+      '<div class="name">' + c + '</div>' +
+      '<div class="barTrack"><div class="barFill"></div></div>' +
+      '<div class="pct ' + (pct === null ? "na" : "") + '">' + (pct === null ? "—" : pct + "%") + '</div>';
+    box.appendChild(row);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      row.querySelector(".barFill").style.width = (pct === null ? 0 : pct) + "%";
+    }));
+  }
+  const wb = document.getElementById("weakestBox");
+  if (weakest && weakest.pct < 100) {
+    wb.style.display = "flex";
+    document.getElementById("weakestName").textContent = weakest.cat + " (" + weakest.pct + "%)";
+  } else {
+    wb.style.display = "none";
+  }
+}
+
+/* ============================================================
+   QUIZ ENGINE
+   ============================================================ */
+let quiz = null; // { mode, qids, idx, correct, date }
+
+function renderQuizEntry() {
+  const done = prof().days[todayKey()];
+  const sess = prof().session;
+  const active = document.getElementById("quizActive");
+  const idle = document.getElementById("quizIdle");
+  const end = document.getElementById("quizEnd");
+  active.style.display = "none"; end.style.display = "none"; idle.style.display = "";
+
+  if (quiz) { // a session is being displayed already
+    active.style.display = ""; idle.style.display = "none";
+    return;
+  }
+  const btn = document.getElementById("quizStartBtn");
+  if (done) {
+    idle.querySelector("h2").textContent = "Today's quiz is complete ✓";
+    idle.querySelector("p").innerHTML = "You scored <b>" + done.score + "/" + done.total + "</b> today. Come back tomorrow — or practice your mistakes meanwhile.";
+    btn.textContent = "Practice mistakes →";
+    btn.onclick = () => startPractice();
+  } else if (sess && sess.mode === "daily" && sess.date === todayKey()) {
+    idle.querySelector("h2").textContent = "Quiz in progress";
+    idle.querySelector("p").textContent = "You're on question " + (sess.idx + 1) + " of " + sess.qids.length + ".";
+    btn.textContent = "Resume quiz →";
+    btn.onclick = () => startDaily();
+  } else {
+    idle.querySelector("h2").textContent = "Ready for today's review?";
+    idle.querySelector("p").innerHTML = "10 multiple-choice questions on core " + specMeta().name.toLowerCase() + " concepts.<br>Wrong answers are tracked and resurface until you master them.";
+    btn.textContent = "Start today's quiz →";
+    btn.onclick = () => startDaily();
+  }
+}
+
+function startDaily() {
+  if (prof().days[todayKey()]) { show("quiz"); return; }
+  const t = todayKey();
+  const sess = prof().session;
+  const sessValid = sess && sess.mode === "daily" && sess.date === t &&
+    Array.isArray(sess.qids) && sess.qids.length > 0 && sess.qids.every(id => QBY[id]);
+  if (sessValid) {
+    quiz = sess; // resume
+  } else {
+    quiz = { mode: "daily", date: t, qids: dailyIds(t), idx: 0, correct: 0 };
+    prof().session = quiz;
+    save();
+  }
+  document.getElementById("quizIdle").style.display = "none";
+  document.getElementById("quizEnd").style.display = "none";
+  document.getElementById("quizActive").style.display = "";
+  renderQuestion();
+}
+
+function startPractice() {
+  const ids = mistakeIds();
+  if (!ids.length) return;
+  quiz = { mode: "practice", date: todayKey(), qids: shuffled(ids).slice(0, DAILY_SIZE), idx: 0, correct: 0 };
+  show("quiz");
+  document.getElementById("quizIdle").style.display = "none";
+  document.getElementById("quizEnd").style.display = "none";
+  document.getElementById("quizActive").style.display = "";
+  renderQuestion();
+}
+
+let currentMap = null; // shuffled option order for the question on screen
+let answered = false;
+
+function renderQuestion() {
+  const q = QBY[quiz.qids[quiz.idx]];
+  answered = false;
+  document.getElementById("quizCat").textContent = q.cat;
+  document.getElementById("quizCount").textContent = "Question " + (quiz.idx + 1) + " / " + quiz.qids.length +
+    (quiz.mode === "practice" ? " · practice" : "");
+  document.getElementById("quizProgress").style.width = (100 * quiz.idx / quiz.qids.length) + "%";
+  document.getElementById("quizQuestion").textContent = q.q;
+  document.getElementById("quizFeedback").innerHTML = "";
+  document.getElementById("quizNext").style.display = "none";
+
+  currentMap = shuffled(q.opts.map((_, i) => i));
+  const box = document.getElementById("quizOptions");
+  box.innerHTML = "";
+  const keys = ["1", "2", "3", "4"];
+  currentMap.forEach((origIdx, pos) => {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.innerHTML = '<span class="key">' + keys[pos] + '</span><span>' + q.opts[origIdx] + '</span>';
+    b.onclick = () => answer(pos);
+    box.appendChild(b);
+  });
+}
+
+function answer(pos) {
+  if (answered) return;
+  answered = true;
+  const q = QBY[quiz.qids[quiz.idx]];
+  const chosen = currentMap[pos];
+  const isRight = chosen === q.a;
+
+  // record
+  const rec = prof().answers[q.id] || (prof().answers[q.id] = { right: 0, wrong: 0 });
+  if (isRight) { rec.right++; quiz.correct++; } else { rec.wrong++; rec.last = todayKey(); }
+  if (quiz.mode === "daily") prof().session = quiz;
+  save();
+
+  // paint options
+  const btns = [...document.querySelectorAll("#quizOptions .opt")];
+  btns.forEach((b, i) => {
+    b.disabled = true;
+    if (currentMap[i] === q.a) b.classList.add("correct");
+    else if (i === pos) b.classList.add("wrong");
+  });
+
+  // feedback
+  const fb = document.getElementById("quizFeedback");
+  fb.innerHTML =
+    '<div class="feedback ' + (isRight ? "ok" : "bad") + '">' +
+      '<div class="verdict">' + (isRight ? "✓ Correct!" : "✗ Not quite — the answer is: " + q.opts[q.a]) + '</div>' +
+      '<div>' + q.exp + '</div>' +
+    '</div>';
+
+  const next = document.getElementById("quizNext");
+  next.style.display = "";
+  next.textContent = quiz.idx + 1 < quiz.qids.length ? "Next →" : "See results →";
+  next.onclick = advance;
+  next.focus();
+}
+
+function advance() {
+  quiz.idx++;
+  if (quiz.idx < quiz.qids.length) {
+    if (quiz.mode === "daily") { prof().session = quiz; save(); }
+    renderQuestion();
+  } else {
+    finishQuiz();
+  }
+}
+
+function finishQuiz() {
+  const score = quiz.correct, total = quiz.qids.length, mode = quiz.mode;
+  if (mode === "daily") {
+    prof().days[quiz.date] = { score, total };
+    prof().session = null;
+    save();
+  }
+  quiz = null;
+  document.getElementById("quizActive").style.display = "none";
+  const end = document.getElementById("quizEnd");
+  end.style.display = "";
+
+  const pct = Math.round(100 * score / total);
+  const C = 2 * Math.PI * 70;
+  const ring = document.getElementById("ringVal");
+  ring.style.strokeDasharray = C;
+  ring.style.strokeDashoffset = C;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    ring.style.strokeDashoffset = C * (1 - pct / 100);
+  }));
+  document.getElementById("ringNum").textContent = score + "/" + total;
+
+  const t = pct === 100 ? ["trophy", "Flawless!"] : pct >= 80 ? ["medal", "Great work!"] : pct >= 60 ? ["gauge", "Solid effort"] : ["book", "Keep at it"];
+  document.getElementById("endTitle").innerHTML = icon(t[0], 24) + " " + t[1];
+  document.getElementById("endSub").textContent =
+    (mode === "daily" ? "Daily quiz complete — streak: " + streak() + " day" + (streak() === 1 ? "" : "s") + ". " : "Practice round done. ") +
+    (score === total ? "Every answer correct." : (total - score) + " concept" + (total - score === 1 ? "" : "s") + " added to your review list.");
+  document.getElementById("endMistakesBtn").onclick = () => { resetQuizPanels(); show("mistakes"); };
+  document.getElementById("endHomeBtn").onclick = () => { resetQuizPanels(); show("dashboard"); };
+
+  if (pct >= 80) confetti();
+}
+
+function resetQuizPanels() {
+  document.getElementById("quizEnd").style.display = "none";
+  document.getElementById("quizIdle").style.display = "";
+}
+
+/* keyboard: 1-4 answer, Enter advances */
+document.addEventListener("keydown", (e) => {
+  if (!quiz || !document.getElementById("view-quiz").classList.contains("show")) return;
+  if (!answered && e.key >= "1" && e.key <= "4") {
+    const pos = +e.key - 1;
+    if (pos < currentMap.length) answer(pos);
+  } else if (answered && e.key === "Enter") {
+    advance();
+  }
+});
+
+function confetti() {
+  const colors = ["#e45b3c", "#86aad5", "#3e6ca6", "#f2a68e", "#c74628", "#b9cbe6"];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.animationDuration = 2.2 + Math.random() * 2 + "s";
+    c.style.animationDelay = Math.random() * 0.6 + "s";
+    c.style.borderRadius = Math.random() < 0.4 ? "50%" : "2px";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 5200);
+  }
+}
+
+/* ============================================================
+   MISTAKES
+   ============================================================ */
+function renderMistakes() {
+  const ids = mistakeIds();
+  const list = document.getElementById("mistakeList");
+  const bar = document.getElementById("practiceBar");
+  list.innerHTML = "";
+
+  if (!ids.length) {
+    bar.style.display = "none";
+    list.innerHTML =
+      '<div class="card empty"><div class="big">' + icon("medal", 46) + '</div>' +
+      '<h3 style="margin-bottom:8px">No open mistakes</h3>' +
+      '<p class="sub">Everything you\'ve missed, you\'ve since answered correctly. Keep the streak going!</p></div>';
+    return;
+  }
+  bar.style.display = "flex";
+  document.getElementById("practiceSub").textContent =
+    ids.length + " concept" + (ids.length === 1 ? "" : "s") + " to clear — answer each correctly more times than you've missed it.";
+  document.getElementById("practiceBtn").onclick = startPractice;
+
+  for (const id of ids) {
+    const q = QBY[id], s = prof().answers[id];
+    const card = document.createElement("div");
+    card.className = "card mistake";
+    card.style.marginBottom = "12px";
+    card.innerHTML =
+      '<div class="count">' + s.wrong + '✗</div>' +
+      '<div class="body">' +
+        '<div class="q">' + q.q + '</div>' +
+        '<div class="meta"><span class="chip" style="font-size:10.5px; padding:3px 9px; margin-right:8px">' + q.cat + '</span>' +
+        'missed ' + s.wrong + '× · correct ' + s.right + '× ' + (s.last ? "· last missed " + s.last : "") + '</div>' +
+      '</div>';
+    list.appendChild(card);
+  }
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(function init() {
+  document.querySelectorAll("[data-ic]").forEach(el => {
+    el.innerHTML = icon(el.dataset.ic, +(el.dataset.sz || 16));
+  });
+  if (state.specialty && BANKS[state.specialty]) {
+    applySpecialty(state.specialty);
+    renderDashboard();
+  } else {
+    openPicker(); // first run: must choose a specialty
+  }
+})();
+</script>
+</body>
+</html>
