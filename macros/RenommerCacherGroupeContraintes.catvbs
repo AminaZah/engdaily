@@ -1,0 +1,119 @@
+Sub CATMain()
+
+    Dim doc, sel, produitRacine
+    Dim obj, parentObj
+    Dim i, indexInstance, nomInstance
+    Dim shell, fso, fichier, cheminVbs, cheminNom
+    Dim visProps
+
+    Set doc = CATIA.ActiveDocument
+
+    If TypeName(doc) <> "ProductDocument" Then
+        MsgBox "Le document actif doit être un CATProduct."
+        Exit Sub
+    End If
+
+    Set sel = doc.Selection
+    Set produitRacine = doc.Product
+
+    If sel.Count2 <> 2 Then
+        MsgBox "Sélectionnez exactement :" & vbCrLf & _
+               "- une instance" & vbCrLf & _
+               "- un groupe de contraintes" & vbCrLf & _
+               "Utilisez Ctrl pour conserver les deux sélections."
+        Exit Sub
+    End If
+
+    indexInstance = 0
+    nomInstance = ""
+
+    ' Recherche de l’instance, indépendamment de l’ordre
+    For i = 1 To sel.Count2
+
+        Set obj = Nothing
+        Set parentObj = Nothing
+
+        On Error Resume Next
+        Set obj = sel.Item2(i).Value
+
+        If Not obj Is Nothing Then
+
+            If TypeName(obj) = "Product" Then
+
+                Set parentObj = obj.Parent
+
+                ' Une instance appartient à une collection Products.
+                ' Le groupe de contraintes remonte vers le produit racine,
+                ' dont le parent est le ProductDocument.
+                If TypeName(parentObj) = "Products" Then
+                    indexInstance = i
+                    nomInstance = obj.Name
+                End If
+
+            End If
+
+        End If
+        On Error GoTo 0
+
+    Next
+
+    If indexInstance = 0 Or nomInstance = "" Then
+        MsgBox "Impossible d’identifier l’instance." & vbCrLf & _
+               "Sélectionnez l’instance directement dans l’arbre."
+        Exit Sub
+    End If
+
+    Set shell = CreateObject("WScript.Shell")
+    Set fso = CreateObject("Scripting.FileSystemObject")
+
+    ' Copie du nom dans le presse-papiers
+    cheminNom = shell.ExpandEnvironmentStrings("%TEMP%") _
+                 & "\CATIA_InstanceName.txt"
+
+    Set fichier = fso.CreateTextFile(cheminNom, True)
+    fichier.Write nomInstance
+    fichier.Close
+
+    shell.Run "cmd.exe /c type """ & cheminNom & """ | clip", 0, True
+
+    ' Retire seulement l’instance de la sélection.
+    ' La sélection graphique du groupe reste active.
+    sel.Remove indexInstance
+
+    If sel.Count2 <> 1 Then
+        MsgBox "Impossible de conserver la sélection du groupe."
+        Exit Sub
+    End If
+
+    ' Cache le groupe de contraintes pendant qu’il est encore sélectionné.
+    ' StartCommand "Cacher/Afficher" dans le script différé ne fonctionnait
+    ' pas : la sélection est perdue à la fermeture de la fenêtre Propriétés.
+    Set visProps = sel.VisProperties
+    visProps.SetShow 1   ' 1 = catVisPropertyNoShowAttr
+
+    ' Création du script différé (renommage via la fenêtre Propriétés)
+    cheminVbs = shell.ExpandEnvironmentStrings("%TEMP%") _
+                 & "\CATIA_Renommer_Groupe.vbs"
+
+    Set fichier = fso.CreateTextFile(cheminVbs, True)
+
+    fichier.WriteLine "Set sh = CreateObject(""WScript.Shell"")"
+    fichier.WriteLine "WScript.Sleep 100"
+    fichier.WriteLine "sh.AppActivate ""CATIA"""
+    fichier.WriteLine "sh.SendKeys ""%{ENTER}"""
+    ' MODIFIER : la ligne Sleep ci-dessous SI LA FENETRE DE PROPRIETE
+    ' N'A PAS LE TEMPS DE S'OUVRIR => ELEVER LE NOMBRE
+    fichier.WriteLine "WScript.Sleep 1000"
+    fichier.WriteLine "sh.SendKeys ""%n"""
+    fichier.WriteLine "WScript.Sleep 100"
+    fichier.WriteLine "sh.SendKeys ""^a"""
+    fichier.WriteLine "WScript.Sleep 100"
+    fichier.WriteLine "sh.SendKeys ""^v"""
+    fichier.WriteLine "WScript.Sleep 100"
+    fichier.WriteLine "sh.SendKeys ""{ENTER}"""
+
+    fichier.Close
+
+    shell.Run "wscript.exe """ & cheminVbs & """", 0, False
+
+End Sub
